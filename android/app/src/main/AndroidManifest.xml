@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.midiabetes.app">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- Chip de barra de estado en Android 16 (Live Updates). En Android
+         anteriores este permiso no existe y se ignora. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
+    <!-- Actividad de Google Fit vía Health Connect (solo lectura, v2.4:
+         un permiso por tipo; puedes conceder unos sí y otros no) -->
+    <uses-permission android:name="android.permission.health.READ_STEPS"/>
+    <uses-permission android:name="android.permission.health.READ_DISTANCE"/>
+    <uses-permission android:name="android.permission.health.READ_EXERCISE"/>
+    <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED"/>
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED"/>
+    <uses-permission android:name="android.permission.health.READ_SPEED"/>
+    <!-- Burbuja flotante de glucosa (v2.4): ventana sobre otras apps +
+         servicio en primer plano silencioso para que el fabricante no la duerma -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <queries>
+        <provider android:name="androidx.car.app.connection.provider"
+            android:authorities="androidx.car.app.connection"/>
+        <!-- Health Connect en Android 13 (app instalada) -->
+        <package android:name="com.google.android.apps.healthdata"/>
+    </queries>
+    <application android:label="Mi Diabetes" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:icon="@drawable/ic_launcher">
+        <meta-data android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc"/>
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.CAR_LAUNCHER"/>
+            </intent-filter>
+            <!-- Health Connect: explicación de permisos (Android 13) -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
+            </intent-filter>
+            <!-- Health Connect: explicación de permisos (Android 14+) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
+            </intent-filter>
+        </activity>
+        <receiver android:name=".GlucoseWidget" android:exported="true" android:label="Glucosa">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
+        </receiver>
+        <receiver android:name=".GlucoseGraphWidget" android:exported="true" android:label="Gráfico 12 h">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_graph_info"/>
+        </receiver>
+        <service android:name=".GlucoseTileService" android:exported="true"
+            android:label="@string/tile_label" android:icon="@drawable/ic_tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true"/>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="false"/>
+        </service>
+        <receiver android:name=".QuickLogWidget" android:exported="true" android:label="Registro rápido">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_info"/>
+        </receiver>
+        <!-- Compartir informe como imagen -->
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="com.midiabetes.app.fileprovider"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"/>
+        </provider>
+        <!-- Health Connect (librería oficial): servicio SDK -->
+        <service android:name="androidx.health.platform.client.impl.sdkservice.HealthDataSdkService"
+            android:enabled="true" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.health.platform.client.ACTION_BIND_SDK_SERVICE"/>
+            </intent-filter>
+        </service>
+        <!-- Burbuja flotante de glucosa (overlay, v2.4) -->
+        <service android:name=".BubbleService" android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Burbuja flotante con la glucosa actual, activada por el usuario"/>
+        </service>
+        <receiver android:name=".RefreshReceiver" android:exported="false"/>
+        <receiver android:name=".CarReplyReceiver" android:exported="false"/>
+        <receiver android:name=".QuickLogReceiver" android:exported="false"/>
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+        </receiver>
+        <!-- Android Auto vía multimedia: la que sí aparece instalada fuera de Play Store.
+             La glucosa va como título/metadatos y carátula; play = actualizar. -->
+        <service android:name=".GlucoseMediaService" android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService"/>
+            </intent-filter>
+        </service>
+        <!-- Android Auto (Car App Library): se mantiene por si en alguna versión aparece -->
+        <service android:name=".car.GlucoseCarService" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService"/>
+                <category android:name="androidx.car.app.category.IOT"/>
+            </intent-filter>
+            <meta-data android:name="com.google.android.gms.car.application"
+                android:resource="@xml/automotive_app_desc"/>
+            <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1"/>
+        </service>
+    <activity android:name="androidx.car.app.CarAppPermissionActivity"
+            android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <receiver android:name="androidx.car.app.notification.CarAppNotificationBroadcastReceiver"
+            android:exported="false"/>
+        <service android:name="androidx.car.app.CarAppMetadataHolderService"
+            android:enabled="false" android:exported="false">
+            <meta-data android:name="androidx.car.app.CarAppMetadataHolderService.CAR_HARDWARE_MANAGER"
+                android:value="androidx.car.app.hardware.ProjectedCarHardwareManager"/>
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,47 @@
+# Credenciales y claves: nunca al repo
+*.keystore
+*.jks
+local.properties
+.env
+.env.*
+*secret*
+*credentials*
+*.pem
+*.key
+
+# Binarios y releases (van como assets de la release, no en el árbol)
+*.apk
+*.aab
+*.idsig
+*.exe
+*.dmg
+*.zip
+dist/
+release/
+
+# Android / Gradle
+.gradle/
+build/
+build-manual/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+libs/*.aar
+libs/*.jar
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+MiDiabetes.app/
+
+# Editores
+.idea/
+.vscode/
+*.iml

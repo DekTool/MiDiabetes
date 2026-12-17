@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mi Diabetes</string>
+    <string name="widget_desc">Glucosa actual del sensor Libre</string>
+    <string name="widget_graph_desc">Gráfico de glucosa de las últimas 12 horas</string>
+    <string name="tile_label">Glucosa</string>
+    <string name="widget_quick_desc">Registro rápido: basal, rápida, hidratos y contexto de un toque</string>
+</resources>

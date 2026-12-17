@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget valor bajo/ancho (4x1): horizontal, sin recorte del número. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:paddingLeft="16dp" android:paddingRight="10dp"
+    android:paddingTop="6dp" android:paddingBottom="6dp"
+    android:background="@drawable/widget_bg">
+    <TextView android:id="@+id/widget_value" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:includeFontPadding="false"
+        android:text="-- →" android:textSize="40sp" android:textStyle="bold"
+        android:textColor="#2ECC71"/>
+    <LinearLayout android:orientation="vertical" android:layout_width="0dp"
+        android:layout_weight="1" android:layout_height="wrap_content"
+        android:layout_marginLeft="14dp">
+        <TextView android:id="@+id/widget_age" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="hace 0 min"
+            android:textSize="13sp" android:textColor="#9FB3A8"/>
+        <TextView android:id="@+id/widget_pred" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text=""
+            android:textSize="13sp" android:textColor="#9FB3A8"/>
+    </LinearLayout>
+    <TextView android:id="@+id/widget_refresh" android:layout_width="36dp" android:layout_height="36dp"
+        android:gravity="center" android:text="⟳" android:textSize="20sp"
+        android:textStyle="bold" android:textColor="#9FB3A8"/>
+</LinearLayout>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget gráfico estilo Dulce: oscuro, línea de color de zona, valor
+     abajo a la izquierda y antigüedad abajo a la derecha. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_graph_root" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:paddingLeft="14dp" android:paddingRight="14dp"
+    android:paddingTop="8dp" android:paddingBottom="10dp"
+    android:background="@drawable/widget_bg">
+    <ImageView android:id="@+id/widget_graph_img" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitXY"/>
+    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:id="@+id/widget_graph_value" android:layout_width="0dp"
+            android:layout_weight="1" android:layout_height="wrap_content"
+            android:includeFontPadding="false" android:text="-- →"
+            android:textSize="30sp" android:textStyle="bold" android:textColor="#2ECC71"/>
+        <TextView android:id="@+id/widget_graph_time" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="hace 0 min"
+            android:textSize="13sp" android:textColor="#9FB3A8"/>
+        <TextView android:id="@+id/widget_graph_refresh" android:layout_width="34dp"
+            android:layout_height="34dp" android:gravity="center" android:text="⟳"
+            android:textSize="20sp" android:textStyle="bold" android:textColor="#9FB3A8"/>
+    </LinearLayout>
+</LinearLayout>

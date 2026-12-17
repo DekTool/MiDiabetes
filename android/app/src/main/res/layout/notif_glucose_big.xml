@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/notif_root_big" android:orientation="vertical" android:gravity="center"
+    android:layout_width="match_parent" android:layout_height="150dp"
+    android:padding="10dp" android:background="#1E9E4A">
+    <TextView android:id="@+id/notif_value_big" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:text="123 → mg/dL"
+        android:textSize="62sp" android:textStyle="bold" android:textColor="#FFFFFF"/>
+    <TextView android:id="@+id/notif_detail_big" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:text="en rango · lectura 19:35"
+        android:textSize="18sp" android:textStyle="bold" android:textColor="#FFFFFF"/>
+</LinearLayout>
