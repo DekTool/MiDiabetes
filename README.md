@@ -53,7 +53,7 @@ contiene ninguna credencial, clave ni dato de glucosa real.
 
 ### 📱 Android
 
-<p align="center"><img src="docs/images/mockup-android.svg" alt="Mockup Android con datos de ejemplo" width="720"></p>
+<img width="576" height="1280" alt="telegram-cloud-photo-size-4-5847979659117662304-y" src="https://github.com/user-attachments/assets/28fa1460-75c6-4ccc-bbd7-adf3a9905bee" />
 
 - **Widgets** de glucosa y de gráfico, **pantalla de bloqueo** y **barra de
   estado** con colores por rango.
@@ -94,7 +94,8 @@ contiene ninguna credencial, clave ni dato de glucosa real.
 
 ### 🚗 Android Auto
 
-<p align="center"><img src="docs/images/mockup-coche.svg" alt="Mockup Android Auto con datos de ejemplo" width="720"></p>
+<img width="925" height="1042" alt="shot-CAFB4A20-ED00-4849-A58C-84023EE6AC08" src="https://github.com/user-attachments/assets/bc7fe0bf-7d9f-4a0a-af77-2e4acebab33f" />
+
 
 La glucosa llega como **banner emergente sobre el mapa y la música**, que
 desaparece solo: sin tapar la navegación, sin parar tu música y sin acumular
@@ -102,7 +103,8 @@ conversación ni repetir el mismo valor.
 
 ### 💻 Ordenador (Windows y Mac, solo informativo)
 
-<p align="center"><img src="docs/images/mockup-ordenador.svg" alt="Mockup ordenador con datos de ejemplo" width="720"></p>
+<img width="373" height="361" alt="image" src="https://github.com/user-attachments/assets/823bcde2-2977-4efa-8e10-5142f34d7aa0" />
+
 
 - **Windows:** texto grande «● valor →» sobre la barra de tareas, con punto y
   flecha en verde/amarillo/rojo según el rango, arrastrable por la barra.
