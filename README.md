@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  ✍️ Creada por <strong>Mario Berlanga (DekTool)</strong>
+</p>
+
+<p align="center">
   <img alt="Android" src="https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-EXE-0078D6?logo=windows&logoColor=white">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-menu%20bar-000000?logo=apple&logoColor=white">
@@ -24,7 +28,8 @@
   <a href="#instalación">Instalación</a> ·
   <a href="#clave-gratuita-de-gemini-opcional">Clave Gemini</a> ·
   <a href="#avisos-importantes">Avisos</a> ·
-  <a href="#estructura-del-repositorio">Estructura</a>
+  <a href="#estructura-del-repositorio">Estructura</a> ·
+  <a href="#autor">Autor</a>
 </p>
 
 ---
@@ -206,7 +211,17 @@ desktop/    Widget de ordenador Windows/Mac (Python, solo informativo)
 docs/       Imágenes del README (mockups con datos de ejemplo)
 ```
 
+## Autor
+
+**Mi Diabetes** es un proyecto personal creado por **Mario Berlanga (DekTool)**.
+
+Nació para tener la glucosa siempre a la vista —widget, bloqueo, coche y
+ordenador— sin depender de apps que consumen mucha batería, y manteniendo
+siempre **LibreLink como app principal** (alarmas y datos para el equipo
+médico). No es una app oficial de Abbott ni sustituye a LibreLink.
+
 ## Licencia y uso
 
-Proyecto personal, sin garantía de ningún tipo. Úsalo bajo tu responsabilidad
+Copyright © 2026 Mario Berlanga (DekTool). Publicado bajo licencia
+[MIT](LICENSE), sin garantía de ningún tipo. Úsalo bajo tu responsabilidad
 y mantén siempre LibreLink como app principal.

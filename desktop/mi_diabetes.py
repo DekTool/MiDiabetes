@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Mi Diabetes — widget de ordenador (Windows y Mac).
+Creada por Mario Berlanga (DekTool).
 
 Solo informativo: muestra la glucosa de LibreLinkUp en una ventanita y
 avisa con notificaciones del sistema si sube/baja rápido, sale de rango
@@ -61,6 +62,7 @@ from pathlib import Path
 
 VERSION = "6.0"
 APP_NAME = "Mi Diabetes"
+AUTHOR = "Mario Berlanga (DekTool)"
 DEFAULT_BASE = "https://api-eu.libreview.io"
 PRODUCT = "llu.android"
 API_VERSION = "4.16.0"
@@ -1547,8 +1549,17 @@ def run_gui(panel_only=False, open_settings=False, initial=None):
                     self._on_reading(self.reading, dispatch=False)
                 win.destroy()
 
+            tk.Label(
+                win,
+                text=f"✍️ Acerca de: Mi Diabetes v{VERSION}, creada por {AUTHOR}. "
+                     "Solo informativo y no oficial: LibreLink sigue siendo "
+                     "tu app principal. © 2026 " + AUTHOR,
+                bg=LOGIN_BG, fg=LOGIN_MUTED, font=("TkDefaultFont", 9),
+                wraplength=320, justify="left").grid(
+                row=len(fields) + 4, column=0, columnspan=2,
+                sticky="w", pady=(8, 0))
             buttons = tk.Frame(win, bg=LOGIN_BG)
-            buttons.grid(row=len(fields) + 4, column=0, columnspan=2,
+            buttons.grid(row=len(fields) + 5, column=0, columnspan=2,
                          sticky="ew", pady=(12, 0))
             self._button(tk, buttons, "Guardar", save,
                          COLOR_GREEN, "#06281a").pack(

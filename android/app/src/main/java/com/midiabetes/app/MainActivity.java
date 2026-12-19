@@ -8,7 +8,8 @@ import android.widget.*;
 import org.json.*;
 import java.text.SimpleDateFormat; import java.util.*;
 
-/** v1.7: alarmas predictivas, insulina/hidratos activos con perfil de
+/** Mi Diabetes — creada por Mario Berlanga (DekTool).
+ *  v1.7: alarmas predictivas, insulina/hidratos activos con perfil de
  *  insulinas, registro en segundos, contexto, informe para el equipo médico,
  *  UI limpia con desplegables y autoevaluación local. Batería mínima. */
 public class MainActivity extends Activity {
@@ -833,6 +834,12 @@ public class MainActivity extends Activity {
         // Ayuda
         LinearLayout help = section("ℹ️  Ayuda");
         help.addView(tv("LibreLink sigue siendo tu app principal: alarmas y datos para tu equipo médico. No la desinstales. El chat de comida estima y muestra el cálculo con tus valores; la decisión de pincharte es tuya.\n\nBatería: sin servicios permanentes; se actualiza sola cada 5 minutos por defecto (cada minuto solo si lo activas en «Pantalla de bloqueo y reloj») y al abrirla o tocar el widget.", 14, false, MUTED));
+        // Acerca de / About: firma de autor
+        LinearLayout about = section("✍️  Acerca de");
+        about.addView(tv("Mi Diabetes · Versión 2.5", 16, true, TXT));
+        about.addView(tv("Creada por Mario Berlanga (DekTool)", 15, true, ACCENT));
+        about.addView(tv("Tu glucosa de un vistazo: widget, pantalla de bloqueo, barra de estado, banner en Android Auto y ordenador, vía tu cuenta seguidora de LibreLinkUp. Pensada para consumir muy poca batería, con colores por rango, predicción, insulina e hidratos activos, registro en segundos y chat de comidas.", 14, false, MUTED));
+        about.addView(tv("App no oficial y complementaria: LibreLink sigue siendo tu app principal, con sus alarmas y el envío de datos a tu equipo médico. No la desinstales por usar esta.\n\n© 2026 Mario Berlanga (DekTool) · Licencia MIT", 14, false, MUTED));
         help.addView(ghostBtn("Desconectar y borrar credenciales", v -> {
             secure.clear(); getSharedPreferences("state", MODE_PRIVATE).edit().clear().apply();
             GlucoseWidget.updateAll(this); GlucoseGraphWidget.updateAll(this); GlucoseNotification.cancel(this); build();
