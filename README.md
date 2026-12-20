@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <img alt="Android" src="https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white">
-  <img alt="Windows" src="https://img.shields.io/badge/Windows-EXE-0078D6?logo=windows&logoColor=white">
+  <a href="https://github.com/DekTool/MiDiabetes/releases/download/v2.5/mi-diabetes-v2.5.apk"><img alt="Descargar APK Android" src="https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white"></a>
+  <a href="https://github.com/DekTool/MiDiabetes/releases/download/v2.5/MiDiabetes.exe"><img alt="Descargar EXE Windows" src="https://img.shields.io/badge/Windows-EXE-0078D6?logo=windows&logoColor=white"></a>
   <img alt="macOS" src="https://img.shields.io/badge/macOS-menu%20bar-000000?logo=apple&logoColor=white">
   <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-2.5-0e7490">
   <img alt="Uso personal" src="https://img.shields.io/badge/uso-personal-6b7280">
@@ -129,7 +129,7 @@ conversación ni repetir el mismo valor.
 
 ### Android (APK)
 
-1. Descarga `mi-diabetes-v2.5.apk` desde la **release** de este repositorio.
+1. Descarga [`mi-diabetes-v2.5.apk`](https://github.com/DekTool/MiDiabetes/releases/download/v2.5/mi-diabetes-v2.5.apk) desde la **release** de este repositorio.
 2. Ábrela en el móvil y permite instalar apps de esa fuente si Android lo pide.
    Si el archivo llega como `.zip`, renómbralo a `.apk` sin descomprimirlo.
 3. Entra con tu cuenta **seguidora** de LibreLinkUp.
@@ -142,7 +142,7 @@ conversación ni repetir el mismo valor.
 
 ### Windows (EXE)
 
-1. Descarga `MiDiabetes.exe` desde la **release** y haz doble clic (no
+1. Descarga [`MiDiabetes.exe`](https://github.com/DekTool/MiDiabetes/releases/download/v2.5/MiDiabetes.exe) desde la **release** y haz doble clic (no
    necesita Python ni instalación).
 2. Al no estar firmado, Windows puede avisar: **Más información → Ejecutar de
    todas formas**.
