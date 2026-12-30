@@ -16,12 +16,17 @@
         android:layout_marginLeft="14dp">
         <TextView android:id="@+id/widget_age" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:text="hace 0 min"
-            android:textSize="13sp" android:textColor="#9FB3A8"/>
+            android:textSize="13sp" android:textColor="#94A3B8"/>
         <TextView android:id="@+id/widget_pred" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:text=""
-            android:textSize="13sp" android:textColor="#9FB3A8"/>
+            android:textSize="13sp" android:textColor="#94A3B8"/>
     </LinearLayout>
+    <TextView android:id="@+id/widget_chat" android:layout_width="wrap_content"
+        android:layout_height="46dp" android:includeFontPadding="true" android:paddingTop="6dp" android:paddingBottom="6dp" android:paddingLeft="12dp" android:paddingRight="12dp"
+        android:gravity="center" android:text="Chat" android:textSize="14sp"
+        android:textStyle="bold" android:textColor="#FFFFFF"
+        android:background="@drawable/widget_btn_chat"/>
     <TextView android:id="@+id/widget_refresh" android:layout_width="36dp" android:layout_height="36dp"
         android:gravity="center" android:text="⟳" android:textSize="20sp"
-        android:textStyle="bold" android:textColor="#9FB3A8"/>
+        android:textStyle="bold" android:textColor="#94A3B8"/>
 </LinearLayout>

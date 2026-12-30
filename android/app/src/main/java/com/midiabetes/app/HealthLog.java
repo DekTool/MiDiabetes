@@ -56,11 +56,16 @@ public class HealthLog {
         try{
             JSONArray a=new JSONArray(logs(c).getString("entries","[]"));
             JSONObject o=new JSONObject();
-            o.put("t",System.currentTimeMillis()); o.put("type",type);
+            long now=System.currentTimeMillis();
+            o.put("id",java.util.UUID.randomUUID().toString());
+            o.put("t",now); o.put("type",type);
             o.put("amount",amount); o.put("note",note==null?"":note);
+            o.put("source","manual"); o.put("u",now);
+            o.put("lv",LibreViewSync.isTreatment(type)?0:-1);
             JSONArray n=new JSONArray(); n.put(o);
             for(int i=0;i<a.length() && i<800;i++) n.put(a.get(i));
             logs(c).edit().putString("entries",n.toString()).apply();
+            if(LibreViewSync.isTreatment(type)) LibreViewSync.maybeSyncAsync(c);
         }catch(Exception ignored){}
     }
     /** Registro con hora y origen (manual, widget, nfc-logbook...). */
@@ -68,8 +73,13 @@ public class HealthLog {
         try{
             JSONArray a=new JSONArray(logs(c).getString("entries","[]"));
             JSONObject o=new JSONObject();
+            o.put("id",java.util.UUID.randomUUID().toString());
             o.put("t",when); o.put("type",type); o.put("amount",amount);
             o.put("note",note==null?"":note); o.put("source",source==null?"manual":source);
+            o.put("u",System.currentTimeMillis());
+            // Lo que viene de LibreLink/NFC ya está en LibreView: nunca re-subir.
+            boolean fromLibre = source!=null && (source.contains("nfc")||source.contains("libre"));
+            o.put("lv",(LibreViewSync.isTreatment(type)&&!fromLibre)?0:-1);
             JSONArray n=new JSONArray(); boolean inserted=false;
             for(int i=0;i<a.length() && i<800;i++){
                 JSONObject x=a.getJSONObject(i);
@@ -142,21 +152,46 @@ public class HealthLog {
     public static void deleteAt(Context c,int index){
         try{
             JSONArray a=entries(c); JSONArray n=new JSONArray();
-            for(int i=0;i<a.length();i++) if(i!=index) n.put(a.get(i));
+            for(int i=0;i<a.length();i++){
+                if(i!=index){ n.put(a.get(i)); continue; }
+                JSONObject o=a.getJSONObject(i);
+                // Si ya subió a LibreView, queda tombstone para enviar el
+                // borrado (action:deleted) sin perder la versión subida.
+                if(o.optLong("lv",-1)>0){
+                    ensureId(o); o.put("del",true);
+                    o.put("u",System.currentTimeMillis()); n.put(o);
+                }
+            }
             logs(c).edit().putString("entries",n.toString()).apply();
+            LibreViewSync.maybeSyncAsync(c);
         }catch(Exception ignored){}
+    }
+    static void ensureId(JSONObject o){
+        try{
+            if(o.optString("id","").isEmpty())
+                o.put("id",java.util.UUID.randomUUID().toString());
+            if(o.optLong("u",0)<=0) o.put("u",o.optLong("t",System.currentTimeMillis()));
+            if(!o.has("lv")) o.put("lv",-1); // histórico: no backfill
+        }catch(Exception ignored){}
+    }
+    public static void saveEntries(Context c,JSONArray a){
+        logs(c).edit().putString("entries",a.toString()).apply();
     }
     public static void editAt(Context c,int index,double amount,String note){
         try{
             JSONArray a=entries(c); if(index<0||index>=a.length()) return;
             JSONObject o=a.getJSONObject(index);
+            ensureId(o);
             // entradas antiguas combinadas: se editan como nota
             if(o.has("type")){ o.put("amount",amount); }
             o.put("note",note==null?"":note);
+            o.put("u",System.currentTimeMillis()); // nueva versión p/ LibreView
             logs(c).edit().putString("entries",a.toString()).apply();
+            LibreViewSync.maybeSyncAsync(c);
         }catch(Exception ignored){}
     }
     static String typeOf(JSONObject o){
+        if(o.optBoolean("del",false)) return "deleted"; // tombstone LibreView: no cuenta
         String t=o.optString("type","");
         return t.isEmpty()?"legacy":t;
     }
@@ -346,7 +381,7 @@ public class HealthLog {
             if(e.getValue()[1]>=2) b.append(e.getKey()).append(": ")
                 .append(String.format(Locale.getDefault(),"%+.0f mg/dL",e.getValue()[0]/e.getValue()[1]))
                 .append(" de media en 2 h (").append((int)e.getValue()[1]).append(" veces).\n");
-        b.append("Observaciones de tus datos, no cambios de dosis: coméntalos con tu equipo médico.");
+        b.append("Observaciones de tus datos, no cambios de dosis: coméntalos con tu endocrina.");
         return b.toString();
     }
     public static String describe(Context c,JSONObject o){
@@ -363,9 +398,14 @@ public class HealthLog {
                 if(amountOf(o,"insulin")>0){ if(s.length()>0)s.append(" · ");
                     s.append(String.format(Locale.getDefault(),"💉 %.1f u",amountOf(o,"insulin"))); }
                 break;
+            case "deleted": s.append("🗑 Borrado"); break;
             default: s.append("📝 Nota");
         }
         if(!note.isEmpty()){ if(s.length()>0)s.append(" · "); s.append(note); }
+        if(o.optBoolean("del",false)) s.append(" · borrado (pendiente en LibreView)");
+        else if(o.optLong("lv",-1)>0 && o.optLong("lv",0)>=o.optLong("u",0))
+            s.append(" · ☁ en LibreView");
+        else if(o.optLong("lv",-1)>=0) s.append(" · ☁ pendiente");
         return s.toString();
     }
 }

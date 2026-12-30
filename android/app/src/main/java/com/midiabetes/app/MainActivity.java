@@ -8,14 +8,28 @@ import android.widget.*;
 import org.json.*;
 import java.text.SimpleDateFormat; import java.util.*;
 
-/** Mi Diabetes — creada por Mario Berlanga (DekTool).
- *  v1.7: alarmas predictivas, insulina/hidratos activos con perfil de
- *  insulinas, registro en segundos, contexto, informe para el equipo médico,
+/** v1.7: alarmas predictivas, insulina/hidratos activos con perfil de
+ *  insulinas, registro en segundos, contexto, informe para la endocrina,
  *  UI limpia con desplegables y autoevaluación local. Batería mínima. */
 public class MainActivity extends Activity {
-    private static final int BG = 0xFF0F172A, CARD = 0xFF1E293B, CARD2 = 0xFF273449;
-    private static final int TXT = 0xFFF1F5F9, MUTED = 0xFF94A3B8, ACCENT = 0xFF38BDF8;
+    // Tema profesional claro/oscuro (Theme): toda la UI lee de la paleta.
+    private Theme.Palette TH = Theme.DARK;
+    private int BG, CARD, CARD2, TXT, MUTED, ACCENT, BORDER, ON_ACCENT;
+    private FrameLayout frame; private Button fab; private LinearLayout navBar;
+    private void applyPalette(){
+        TH = Theme.of(this);
+        BG = TH.bg; CARD = TH.surface; CARD2 = TH.surface2; TXT = TH.ink;
+        MUTED = TH.muted; ACCENT = TH.accent; BORDER = TH.border;
+        ON_ACCENT = TH.onAccent;
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(TH.navBg);
+        getWindow().getDecorView().setSystemUiVisibility(TH.light
+            ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+              | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+    }
     private LinearLayout root; private SecureStore secure; private LibreApi api;
+    private ScrollView scrollView; private boolean focusChatPending = false;
+    private float selRapidUi = 0, selCarbsUi = 0; // selector compacto v2.6
     private LinearLayout pageHome, pageLog, pageHistory, pagePatterns, pageSettings, currentPage;
     // Pasos (v2.3) e informe dashboard
     private TextView stepsHomeLine, stepsStatusLine;
@@ -41,30 +55,71 @@ public class MainActivity extends Activity {
     private LinearLayout logList, heroCard; private TextView iobLine, patientLine;
 
     private int dp(int v){ return (int)(v * getResources().getDisplayMetrics().density); }
+    /** Superficie plana con borde fino, sin degradados (propuestas A/B). */
     private GradientDrawable round(int color, int radius){
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color); g.setCornerRadius(dp(radius));
+        g.setStroke(dp(1), BORDER); return g;
+    }
+    private GradientDrawable roundFlat(int color, int radius){
         GradientDrawable g = new GradientDrawable();
         g.setColor(color); g.setCornerRadius(dp(radius)); return g;
     }
+    private android.app.AlertDialog.Builder dialogBuilder(){
+        return new android.app.AlertDialog.Builder(this, TH.light
+            ? android.R.style.Theme_Material_Light_Dialog_Alert
+            : android.R.style.Theme_Material_Dialog_Alert);
+    }
     private LinearLayout card(){
         LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(round(CARD, 20)); l.setPadding(dp(18), dp(16), dp(18), dp(16));
+        l.setBackground(round(CARD, 24)); l.setPadding(dp(18), dp(16), dp(18), dp(16));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, 0, 0, dp(14)); l.setLayoutParams(lp); return l;
     }
     private TextView tv(String s, float size, boolean bold, int color){
         TextView t = new TextView(this); t.setText(s); t.setTextSize(size);
         t.setTextColor(color); if (bold) t.setTypeface(null, Typeface.BOLD);
+        t.setIncludeFontPadding(true); t.setLineSpacing(dp(2), 1f);
         t.setPadding(0, dp(3), 0, dp(3)); return t;
     }
     private Button btn(String s, View.OnClickListener l){
         Button b = new Button(this); b.setText(s); b.setAllCaps(false);
-        b.setTextSize(16); b.setTextColor(0xFF082F49);
-        b.setBackground(round(ACCENT, 14)); b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(50));
+        b.setTextSize(16); b.setTextColor(ON_ACCENT);
+        b.setTypeface(null, Typeface.BOLD);
+        b.setBackground(roundFlat(ACCENT, 14)); b.setOnClickListener(l);
+        // v2.8: altura flexible (antes fija 50dp recortaba la letra con
+        // la fuente grande/personalizada de el usuario).
+        b.setMinHeight(dp(54)); b.setMinimumHeight(dp(54));
+        b.setIncludeFontPadding(true);
+        b.setPadding(dp(12), dp(10), dp(12), dp(10));
+        b.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, dp(6), 0, dp(6)); b.setLayoutParams(lp); return b;
     }
     private Button ghostBtn(String s, View.OnClickListener l){
         Button b = btn(s, l); b.setBackground(round(CARD2, 14)); b.setTextColor(TXT); return b;
+    }
+    /** Desplegable con texto y fondo del tema claro/oscuro. */
+    private Spinner themedSpinner(String[] items){
+        Spinner sp = new Spinner(this);
+        ArrayAdapter<String> ad = new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_item, items){
+            @Override public View getView(int pos, View v, android.view.ViewGroup parent){
+                TextView t = (TextView) super.getView(pos, v, parent);
+                t.setTextColor(TXT); t.setTextSize(15); return t;
+            }
+            @Override public View getDropDownView(int pos, View v, android.view.ViewGroup parent){
+                TextView t = (TextView) super.getDropDownView(pos, v, parent);
+                t.setTextColor(TXT); t.setBackgroundColor(CARD);
+                t.setPadding(dp(14), dp(12), dp(14), dp(12)); return t;
+            }
+        };
+        ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        sp.setAdapter(ad);
+        sp.setBackground(round(CARD2, 12));
+        sp.setPopupBackgroundDrawable(round(CARD, 12));
+        sp.setPadding(dp(12), dp(10), dp(12), dp(10));
+        return sp;
     }
     private EditText field(String hint, int type){
         EditText e = new EditText(this); e.setHint(hint); e.setInputType(type);
@@ -91,31 +146,49 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
+        applyPalette();
         if (b != null) currentTabIndex = b.getInt("tab", 0);
+        // v2.6: deep link del widget (botón chat -> Registro/chat)
+        if (getIntent() != null && getIntent().hasExtra("openTab")) {
+            currentTabIndex = getIntent().getIntExtra("openTab", 0);
+            focusChatPending = getIntent().getBooleanExtra("focusChat", false);
+        }
         secure = new SecureStore(this); api = new LibreApi(this);
         Scheduler.schedule(this);
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 5);
         HealthLog.migrateV19(this);
-        BubbleService.startIfEnabled(this); // burbuja si la dejaste activada
-        FrameLayout frame = new FrameLayout(this); frame.setBackgroundColor(BG);
+        BubbleService.startIfEnabled(this); // burbuja si el usuario la dejó activada
+        frame = new FrameLayout(this); frame.setBackgroundColor(BG);
         ScrollView sv = new ScrollView(this); sv.setBackgroundColor(BG);
+        scrollView = sv;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18), dp(22), dp(18), dp(96)); sv.addView(root);
         frame.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         // Botón + flotante de registro rápido
-        Button fab = new Button(this); fab.setText("+"); fab.setTextSize(30);
-        fab.setTextColor(0xFF082F49); fab.setBackground(round(ACCENT, 32));
+        fab = new Button(this); fab.setText("+"); fab.setTextSize(30);
+        fab.setTextColor(ON_ACCENT); fab.setBackground(roundFlat(ACCENT, 32));
         FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(64), dp(64));
         flp.gravity = Gravity.BOTTOM | Gravity.END;
         flp.setMargins(0, 0, dp(20), dp(92)); fab.setLayoutParams(flp);
         fab.setOnClickListener(v -> quickLogDialog());
         frame.addView(fab);
-        frame.addView(buildNavBar());
+        navBar = buildNavBar(); frame.addView(navBar);
         setContentView(frame);
         build();
         if (secure.hasCredentials()) { GlucoseNotification.update(this); refresh(); }
+    }
+    @Override protected void onNewIntent(Intent i){
+        super.onNewIntent(i); setIntent(i);
+        if (i != null && i.hasExtra("openTab") && !pages.isEmpty()) {
+            showPage(i.getIntExtra("openTab", 0));
+            if (i.getBooleanExtra("focusChat", false)) scrollToChat();
+        }
+    }
+    private void scrollToChat(){
+        if (scrollView == null) return;
+        scrollView.post(() -> scrollView.smoothScrollTo(0, dp(620)));
     }
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);
@@ -133,13 +206,12 @@ public class MainActivity extends Activity {
 
     private LinearLayout buildNavBar(){
         LinearLayout nav = new LinearLayout(this); nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setBackgroundColor(0xFF111C2E); nav.setPadding(dp(6), dp(8), dp(6), dp(10));
+        nav.setBackgroundColor(TH.navBg); nav.setPadding(dp(6), dp(10), dp(6), dp(12));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2);
         lp.gravity = Gravity.BOTTOM; nav.setLayoutParams(lp);
-        String[][] items = {{"🏠","Inicio"},{"🍽","Registro"},
-                            {"🕘","Historial"},{"📈","Patrones"},{"⚙️","Ajustes"}};
+        String[] items = {"Inicio", "Registro", "Historial", "Patrones", "Ajustes"};
         for (int i = 0; i < items.length; i++) {
-            TextView t = tv(items[i][0] + "\n" + items[i][1], 12, true, MUTED);
+            TextView t = tv(items[i], 13, true, MUTED);
             t.setGravity(Gravity.CENTER);
             t.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
             final int idx = i;
@@ -176,6 +248,9 @@ public class MainActivity extends Activity {
         TextView head = fieldLabel(label + ":  " + fmtNum(val[0]) + " " + unit);
         box.addView(head); box.addView(explain(why));
         SeekBar sb = new SeekBar(this);
+        android.content.res.ColorStateList tint =
+            android.content.res.ColorStateList.valueOf(ACCENT);
+        sb.setProgressTintList(tint); sb.setThumbTintList(tint);
         sb.setMax(Math.round((max - min) / step));
         sb.setProgress(Math.round((val[0] - min) / step));
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
@@ -195,26 +270,23 @@ public class MainActivity extends Activity {
     }
     private float sliderVal(LinearLayout box){ return ((float[]) box.getTag())[0]; }
     private void quickLogDialog(){
-        String[] opts = {"🍞 Hidratos 15 g","🍞 Hidratos 30 g","🍞 Hidratos 45 g",
-            "💉 " + HealthLog.rapidName(this) + " 1 u","💉 " + HealthLog.rapidName(this) + " 2 u",
-            "💉 " + HealthLog.rapidName(this) + " 4 u",
-            "🌙 " + HealthLog.basalName(this) + " " + fmtNum(HealthLog.basalDose(this)) + " u",
-            "🏃 Ejercicio","🍺 Alcohol","🤒 Enfermo","😴 Mala noche"};
-        new android.app.AlertDialog.Builder(this).setTitle("⚡ Registro rápido")
-            .setItems(opts, (d, w) -> {
-                switch (w) {
-                    case 0: quickLog("carbs", 15, "rápido"); break;
-                    case 1: quickLog("carbs", 30, "rápido"); break;
-                    case 2: quickLog("carbs", 45, "rápido"); break;
-                    case 3: quickLog("rapid", 1, ""); break;
-                    case 4: quickLog("rapid", 2, ""); break;
-                    case 5: quickLog("rapid", 4, ""); break;
-                    case 6: quickLog("basal", HealthLog.basalDose(this), ""); break;
-                    case 7: quickLog("exercise", 0, ""); break;
-                    case 8: quickLog("context", 0, "Alcohol"); break;
-                    case 9: quickLog("context", 0, "Enfermedad"); break;
-                    default: quickLog("context", 0, "Mala noche");
-                }
+        float[] ra = QuickConfig.rapidAmounts(this);
+        float[] ca = QuickConfig.carbAmounts(this);
+        java.util.List<String> opts = new ArrayList<>();
+        for (float g : ca) opts.add("🍞 Hidratos " + fmtNum(g) + " g");
+        for (float u : ra) opts.add("💉 " + HealthLog.rapidName(this) + " " + fmtNum(u) + " u");
+        opts.add("🌙 " + HealthLog.basalName(this) + " " + fmtNum(HealthLog.basalDose(this)) + " u");
+        opts.add("🏃 Ejercicio"); opts.add("🍺 Alcohol");
+        opts.add("🤒 Enfermo"); opts.add("😴 Mala noche");
+        dialogBuilder().setTitle("Registro rápido")
+            .setItems(opts.toArray(new String[0]), (d, w) -> {
+                if (w < ca.length) quickLog("carbs", ca[w], "rápido");
+                else if (w < ca.length + ra.length) quickLog("rapid", ra[w - ca.length], "");
+                else if (w == ca.length + ra.length) quickLog("basal", HealthLog.basalDose(this), "");
+                else if (w == ca.length + ra.length + 1) quickLog("exercise", 0, "");
+                else if (w == ca.length + ra.length + 2) quickLog("context", 0, "Alcohol");
+                else if (w == ca.length + ra.length + 3) quickLog("context", 0, "Enfermedad");
+                else quickLog("context", 0, "Mala noche");
             }).setNegativeButton("Cancelar", null).show();
     }
 
@@ -224,14 +296,63 @@ public class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = tv("Mi Diabetes", 26, true, TXT);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        TextView ver = tv("Versión 2.5", 14, true, 0xFF4ADE80);
-        ver.setBackground(round(0xFF14532D, 10)); ver.setPadding(dp(10), dp(4), dp(10), dp(4));
-        header.addView(title); header.addView(ver); root.addView(header);
+        // Acceso rápido para comparar temas sin entrar en Ajustes.
+        Button themeBtn = new Button(this); themeBtn.setAllCaps(false);
+        themeBtn.setText(TH.light ? "Tema oscuro" : "Tema claro");
+        themeBtn.setTextSize(13); themeBtn.setTextColor(TXT);
+        themeBtn.setBackground(round(CARD2, 999));
+        themeBtn.setPadding(dp(14), dp(10), dp(14), dp(10)); themeBtn.setMinHeight(dp(44)); themeBtn.setMinimumHeight(dp(44)); themeBtn.setIncludeFontPadding(true);
+        themeBtn.setOnClickListener(v -> applyThemeChoice(!TH.light));
+        header.addView(title); header.addView(themeBtn);
+        root.addView(header);
         String pname = GlucoseNotification.patientName(this);
         TextView sub = tv((pname.isEmpty() ? "" : pname + " · ")
-                + "Complementaria de LibreLink · no oficial", 13, false, MUTED);
+                + "Versión 2.8 · complementaria de la app Libre · no oficial", 13, false, MUTED);
         sub.setPadding(0, dp(2), 0, dp(16)); root.addView(sub);
         if (!secure.hasCredentials()) buildLogin(); else buildMain();
+    }
+
+    /**
+     * Cambia claro/oscuro al momento, sin reiniciar: guarda la elección,
+     * refresca widgets y notificación (Theme.setLight) y reconstruye la
+     * pantalla conservando la pestaña y la última lectura. Lo que no se
+     * conserva es texto a medias en un campo o una sección desplegada.
+     */
+    private void applyThemeChoice(boolean light){
+        if (light == TH.light) return;
+        Theme.setLight(this, light);
+        applyPalette();
+        if (frame != null) frame.setBackgroundColor(BG);
+        if (scrollView != null) scrollView.setBackgroundColor(BG);
+        if (fab != null) { fab.setTextColor(ON_ACCENT);
+            fab.setBackground(roundFlat(ACCENT, 32)); }
+        if (navBar != null) navBar.setBackgroundColor(TH.navBg);
+        navItems.clear();
+        if (navBar != null) {
+            // Reconstruir la barra para que sus textos lean la paleta nueva
+            FrameLayout.LayoutParams lp =
+                (FrameLayout.LayoutParams) navBar.getLayoutParams();
+            frame.removeView(navBar);
+            navBar = buildNavBar(); navBar.setLayoutParams(lp);
+            frame.addView(navBar);
+        }
+        build();
+        showPage(currentTabIndex);
+        restoreLastReading();
+        Toast.makeText(this, light ? "Tema claro" : "Tema oscuro",
+            Toast.LENGTH_SHORT).show();
+    }
+    /** Repinta la última lectura guardada tras reconstruir la pantalla. */
+    private void restoreLastReading(){
+        if (bigValue == null) return;
+        SharedPreferences st = getSharedPreferences("state", MODE_PRIVATE);
+        int v = st.getInt("lastValue", 0);
+        if (v <= 0) return;
+        LibreApi.Reading r = new LibreApi.Reading();
+        r.value = v; r.trend = st.getInt("lastTrend", 3);
+        r.delta = st.getInt("lastDelta", 0);
+        r.timeMillis = st.getLong("lastTime", 0);
+        showReading(r);
     }
 
     private void buildLogin(){
@@ -241,7 +362,7 @@ public class MainActivity extends Activity {
         EditText email = field("Correo LibreLinkUp", InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         EditText pass = field("Contraseña", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         c.addView(email); c.addView(pass);
-        status = tv("", 14, false, 0xFFFCA5A5); c.addView(status);
+        status = tv("", 14, false, TH.danger); c.addView(status);
         c.addView(btn("Conectar", v -> {
             status.setTextColor(MUTED); status.setText("Conectando…");
             new Thread(() -> {
@@ -249,7 +370,7 @@ public class MainActivity extends Activity {
                     api.login(email.getText().toString().trim(), pass.getText().toString());
                     LibreApi.Reading r = api.fetch();
                     runOnUiThread(() -> { build(); showReading(r); afterFetch(); });
-                } catch (Exception e) { runOnUiThread(() -> { status.setTextColor(0xFFFCA5A5); status.setText("Error: " + e.getMessage()); }); }
+                } catch (Exception e) { runOnUiThread(() -> { status.setTextColor(TH.danger); status.setText("Error: " + e.getMessage()); }); }
             }).start();
         }));
     }
@@ -260,10 +381,15 @@ public class MainActivity extends Activity {
         currentPage = pageHome;
         // Tarjeta principal: glucosa grande + estado + gráfico con selector
         heroCard = card(); pageHome.addView(heroCard);
-        heroState = tv("—", 15, true, MUTED); heroState.setGravity(Gravity.CENTER); heroCard.addView(heroState);
+        heroState = tv("—", 14, true, MUTED); heroState.setGravity(Gravity.CENTER);
+        heroState.setBackground(roundFlat(TH.accentSoft, 999));
+        heroState.setPadding(dp(14), dp(5), dp(14), dp(5));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-2, -2);
+        hlp.gravity = Gravity.CENTER_HORIZONTAL; heroState.setLayoutParams(hlp);
+        heroCard.addView(heroState);
         bigValue = tv("-- →", 76, true, TXT); bigValue.setGravity(Gravity.CENTER); heroCard.addView(bigValue);
         detail = tv("mg/dL", 15, false, MUTED); detail.setGravity(Gravity.CENTER); heroCard.addView(detail);
-        predLine = tv("", 15, true, 0xFF9FB3A8); predLine.setGravity(Gravity.CENTER); heroCard.addView(predLine);
+        predLine = tv("", 15, true, MUTED); predLine.setGravity(Gravity.CENTER); heroCard.addView(predLine);
         iobLine = tv("", 15, true, ACCENT); iobLine.setGravity(Gravity.CENTER); heroCard.addView(iobLine);
         heroCard.addView(tv("TENDENCIA DE GLUCOSA", 12, true, MUTED));
         LinearLayout rangeRow = chipRow(); heroCard.addView(rangeRow);
@@ -284,7 +410,7 @@ public class MainActivity extends Activity {
         heroCard.addView(btn("Actualizar", v -> refresh()));
         // Tarjeta Perspectiva (próximas 2 horas y noche)
         LinearLayout outlook = card(); pageHome.addView(outlook);
-        outlook.addView(tv("🔮  Perspectiva", 17, true, TXT));
+        outlook.addView(tv("Perspectiva", 17, true, TXT));
         outlook.addView(explain("Estimación con tu velocidad reciente, insulina e hidratos activos y tus noches aprendidas. Es una ayuda, no una recomendación de dosis."));
         outlookLine = tv("Próximas 2 horas: —", 15, true, TXT); outlook.addView(outlookLine);
         nightLine = tv("Noche: —", 15, false, MUTED); outlook.addView(nightLine);
@@ -292,16 +418,16 @@ public class MainActivity extends Activity {
         buildAssistantCard(pageHome);
         // Tarjetas insulina/hidratos activos con hora en que se agotan
         LinearLayout iobCard = card(); pageHome.addView(iobCard);
-        iobCard.addView(tv("💉  " + HealthLog.rapidName(this) + " activa", 13, true, MUTED));
+        iobCard.addView(tv((HealthLog.rapidName(this) + " activa").toUpperCase(Locale.getDefault()), 12, true, MUTED));
         iobCardLine = tv("—", 26, true, TXT); iobCard.addView(iobCardLine);
         cobCardLine = tv("", 15, false, MUTED); iobCard.addView(cobCardLine);
         // Resumen del día
         LinearLayout day = card(); pageHome.addView(day);
-        day.addView(tv("📅  Tu día", 17, true, TXT));
+        day.addView(tv("Tu día", 17, true, TXT));
         dayLine = tv("—", 15, false, TXT); day.addView(dayLine);
         // Actividad de hoy (Google Fit vía Health Connect, v2.4)
         LinearLayout stepsCard = card(); pageHome.addView(stepsCard);
-        stepsCard.addView(tv("👣  Tu actividad de hoy", 17, true, TXT));
+        stepsCard.addView(tv("Tu actividad de hoy", 17, true, TXT));
         stepsHomeLine = tv(stepsHomeText(), 15, false, TXT); stepsCard.addView(stepsHomeLine);
         stepsCard.addView(ghostBtn(Steps.grantedCached(this)
                 ? "Actualizar actividad" : "Conectar actividad (Google Fit)",
@@ -313,11 +439,11 @@ public class MainActivity extends Activity {
         currentPage = pageLog;
         buildQuickCard(pageLog);
         LinearLayout chatCard = card(); pageLog.addView(chatCard);
-        chatCard.addView(tv("💬  Chat de comida", 19, true, TXT));
+        chatCard.addView(tv("Chat de comida", 19, true, TXT));
         chatCard.addView(tv("Escribe qué vas a comer y/o adjunta una foto. Te estimo los hidratos con margen, tú corriges los gramos y, con tu ratio y sensibilidad confirmados, te muestro el cálculo de unidades paso a paso. Esto es una estimación: tú decides, y nada se registra hasta que pulses registrar.", 13, false, MUTED));
         chatMessages = new LinearLayout(this); chatMessages.setOrientation(LinearLayout.VERTICAL);
         chatCard.addView(chatMessages);
-        addChatBubble("Hola 👋 Dime qué vas a comer, por ejemplo «plato de pasta», o adjunta una foto del plato.", false);
+        addChatBubble("Hola el usuario 👋 Dime qué vas a comer, por ejemplo «plato de pasta», o adjunta una foto del plato.", false);
         chatPhotoView = new android.widget.ImageView(this);
         chatPhotoView.setAdjustViewBounds(true);
         chatPhotoView.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(220)));
@@ -325,9 +451,9 @@ public class MainActivity extends Activity {
         chatInput = field("Ejemplo: plato de pasta con tomate", InputType.TYPE_CLASS_TEXT);
         chatCard.addView(chatInput);
         LinearLayout photoRow = chipRow(); chatCard.addView(photoRow);
-        photoRow.addView(chip("📷 Cámara", v -> takePhoto()));
-        photoRow.addView(chip("🖼 Galería", v -> pickPhoto()));
-        photoRow.addView(chip("✖ Quitar foto", v -> {
+        photoRow.addView(chip("Cámara", v -> takePhoto()));
+        photoRow.addView(chip("Galería", v -> pickPhoto()));
+        photoRow.addView(chip("Quitar foto", v -> {
             chatPhoto = null; chatPhotoView.setVisibility(View.GONE);
         }));
         chatCard.addView(btn("Analizar comida", v -> analyzeFood()));
@@ -338,10 +464,26 @@ public class MainActivity extends Activity {
         chatResultBox = new LinearLayout(this); chatResultBox.setOrientation(LinearLayout.VERTICAL);
         chatResultBox.setVisibility(View.GONE); chatCard.addView(chatResultBox);
 
-        // Alarmas predictivas (Ajustes)
+        // Apariencia (Ajustes): selector claro/oscuro bien visible
         currentPage = pageSettings;
-        LinearLayout al = section("🔔  Alarmas predictivas");
-        al.addView(tv("Segunda red de aviso: te avisa antes de salir de rango según la predicción y si se pierde la señal. No sustituye las alarmas de LibreLink.", 13, false, MUTED));
+        LinearLayout ap = card(); pageSettings.addView(ap);
+        ap.addView(tv("Apariencia", 17, true, TXT));
+        ap.addView(tv("Tema claro u oscuro para la app, los widgets y la "
+            + "notificación. Se aplica al momento, sin reiniciar, y queda "
+            + "guardado. También puedes cambiarlo con el botón de arriba.",
+            13, false, MUTED));
+        LinearLayout themeRow = chipRow(); ap.addView(themeRow);
+        Button lightBtn = chip("Claro", v -> applyThemeChoice(true));
+        Button darkBtn = chip("Oscuro", v -> applyThemeChoice(false));
+        if (TH.light) { lightBtn.setBackground(roundFlat(ACCENT, 14));
+            lightBtn.setTextColor(ON_ACCENT); }
+        else { darkBtn.setBackground(roundFlat(ACCENT, 14));
+            darkBtn.setTextColor(ON_ACCENT); }
+        themeRow.addView(lightBtn); themeRow.addView(darkBtn);
+
+        // Alarmas predictivas (Ajustes)
+        LinearLayout al = section("Alarmas predictivas");
+        al.addView(tv("Segunda red de aviso: te avisa antes de salir de rango según la predicción y si se pierde la señal. Desde la v2.6 avisa UNA vez por episodio, con margen en el límite: si estás en 177 con predicción 181 no te repite el aviso; solo vuelve a avisar si pasas a rojo o hay un cambio grande, y se rearma al volver claramente a rango. No sustituye las alarmas de tu app Libre.", 13, false, MUTED));
         al.addView(switchRow("Avisos predictivos activados", Alarms.enabled(this),
                 on -> { if (on) askNotifPermission(); Alarms.setEnabled(this, on); }));
         al.addView(switchRow("Sonido", Alarms.sound(this), on -> saveAlarms(al)));
@@ -367,30 +509,27 @@ public class MainActivity extends Activity {
         al.addView(ghostBtn("Posponer avisos 30 min", v -> Alarms.snooze(this, 30)));
 
         // Mis insulinas (perfil para IOB/COB y predicción), con contexto
-        LinearLayout ins = section("💉  Mis insulinas");
-        ins.addView(tv("Según la insulina que te pongas, así actúa. Con estos datos calculamos tu insulina activa y afinamos la predicción. Es una estimación para ayudarte, nunca una recomendación de dosis: los valores buenos te los da tu equipo médico.", 13, false, MUTED));
+        LinearLayout ins = section("Mis insulinas");
+        ins.addView(tv("Según la insulina que te pongas, así actúa. Con estos datos calculamos tu insulina activa y afinamos la predicción. Es una estimación para ayudarte, nunca una recomendación de dosis: los valores buenos te los da tu endocrina.", 13, false, MUTED));
         ins.addView(fieldLabel("Tu insulina rápida"));
-        ins.addView(explain("La de las comidas y correcciones. Elige la tuya: al seleccionarla se precargan su duración y pico habituales, editables con los deslizadores de abajo."));
+        ins.addView(explain("La de las comidas y correcciones. Elige la tuya: cada una trae duración y pico orientativos (p. ej. Fiasp, pico sobre 60 min; NovoRapid, sobre 75 min) que puedes ajustar abajo."));
         final String[][] rapidPresets = {
             {"NovoRapid (aspart)", "4", "75"}, {"Fiasp (aspart ultrarrápida)", "4", "60"},
             {"Humalog (lispro)", "4", "75"}, {"Apidra (glulisina)", "3.5", "60"},
             {"Otra / no lo sé", "4", "75"}};
-        Spinner rapidSpinner = new Spinner(this);
-        ArrayAdapter<String> rapidAdapter = new ArrayAdapter<>(this,
-            android.R.layout.simple_spinner_dropdown_item,
-            new String[]{rapidPresets[0][0], rapidPresets[1][0], rapidPresets[2][0],
-                         rapidPresets[3][0], rapidPresets[4][0]});
-        rapidSpinner.setAdapter(rapidAdapter);
-        rapidSpinner.setBackground(round(CARD2, 12));
+        Spinner rapidSpinner;
+        rapidSpinner = themedSpinner(new String[]{rapidPresets[0][0],
+            rapidPresets[1][0], rapidPresets[2][0], rapidPresets[3][0],
+            rapidPresets[4][0]});
         for (int i = 0; i < rapidPresets.length; i++)
             if (HealthLog.rapidName(this).startsWith(rapidPresets[i][0].split(" ")[0]))
                 rapidSpinner.setSelection(i);
         ins.addView(rapidSpinner);
         LinearLayout rapidDur = sliderField("Duración de la rápida",
-            "Cuántas horas sigue actuando una dosis. Si tu equipo médico te dio otro valor, pon ese.",
+            "Cuántas horas sigue actuando una dosis (unas 4 h en la mayoría de rápidas). Si tu equipo médico te dio otro valor, pon ese.",
             2, 6, HealthLog.rapidDurationH(this), 0.5f, "h");
         LinearLayout rapidPeak = sliderField("Pico de la rápida",
-            "Minutos hasta su efecto máximo. Ajustable si tu equipo médico te dio otro valor.",
+            "Minutos hasta su efecto máximo, según la insulina elegida. Ajustable si tu equipo médico te dio otro valor.",
             30, 120, HealthLog.rapidPeakMin(this), 15, "min");
         rapidSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             boolean first = true;
@@ -409,23 +548,23 @@ public class MainActivity extends Activity {
         });
         ins.addView(rapidDur); ins.addView(rapidPeak);
         ins.addView(fieldLabel("Tu insulina lenta: " + HealthLog.basalName(this)));
-        ins.addView(explain("La basal de fondo. Configura su dosis, duración y hora según tu pauta."));
+        ins.addView(explain("La basal de fondo: su duración y tu hora habitual definen la basal activa estimada."));
         LinearLayout basalDose = sliderField("Dosis habitual de " + HealthLog.basalName(this),
-            "Unidades de tu dosis habitual (0 = sin configurar). Sirve para el botón rápido y para el informe.",
-            0, 60, HealthLog.basalDose(this), 1, "u");
+            "Unidades de tu dosis habitual de basal. Sirve para el botón rápido y para el informe.",
+            4, 60, HealthLog.basalDose(this), 1, "u");
         LinearLayout basalDur = sliderField("Duración de la lenta",
-            "Horas que dura tu insulina lenta. Si dura más de un día, las dosis se solapan y la basal activa suma más que una sola dosis.",
+            "Si tu basal dura más de 24 h (p. ej. Tresiba, unas 42 h), la dosis de hoy se solapa con la de ayer y la basal activa puede sumar más que una dosis.",
             12, 48, HealthLog.basalDurationH(this), 2, "h");
         ins.addView(basalDose); ins.addView(basalDur);
         ins.addView(fieldLabel("Hora habitual de la lenta"));
-        ins.addView(explain("A qué hora te la pones, en formato 24 h. Ejemplo: 08:00 si es al levantarte."));
+        ins.addView(explain("A qué hora te la pones, en formato 24 h. Ejemplo: 08:00 si es al levantarte o 22:00 si es al acostarte."));
         EditText basalTime = field("Hora habitual (HH:mm)", InputType.TYPE_CLASS_TEXT);
         basalTime.setText(HealthLog.basalTime(this)); ins.addView(basalTime);
         LinearLayout sens = sliderField("Sensibilidad",
-            "Cuánto baja tu glucosa 1 unidad de rápida. Ejemplo: si 1 u te baja unos 40 mg/dL, pon 40. Este dato te lo da tu equipo médico; el 40 es solo un ejemplo, no lo confirmes sin saber el tuyo.",
+            "Cuánto baja tu glucosa 1 unidad de rápida. Ejemplo: si 1 u te baja unos 40 mg/dL, pon 40. Este dato te lo da tu endocrina; si no lo sabes, deja 40 y pregúntaselo.",
             10, 100, HealthLog.sensitivity(this), 5, "mg/dL por u");
         LinearLayout ratio = sliderField("Ratio de hidratos",
-            "Cuántos gramos de hidratos cubre 1 unidad. Ejemplo: si te pones 1 u por cada 10 g, pon 10. También te lo da tu equipo médico.",
+            "Cuántos gramos de hidratos cubre 1 unidad. Ejemplo: si te pones 1 u por cada 10 g, pon 10. También te lo da tu endocrina.",
             4, 30, HealthLog.ratio(this), 1, "g por u");
         LinearLayout carbDur = sliderField("Absorción de hidratos",
             "Horas que tarda una comida normal en pasar a la sangre. Ejemplo: unas 3 h; pasta o pizza, más.",
@@ -445,11 +584,11 @@ public class MainActivity extends Activity {
             insStatus.setText("Guardado. " + HealthLog.iobCobText(this));
             Toast.makeText(this, "Perfil de insulinas guardado", Toast.LENGTH_SHORT).show();
         }));
-        // Dosis NFC de plumas compatibles: qué pasa de verdad
-        ins.addView(fieldLabel("📲 Dosis de tu pluma NFC (si la tienes)"));
+        // Dosis NFC de la pluma inteligente: qué pasa de verdad
+        ins.addView(fieldLabel("Dosis de tu pluma inteligente (NFC)"));
         SharedPreferences stNfc = getSharedPreferences("state", MODE_PRIVATE);
         TextView nfcStatus = tv(stNfc.getString("logbookStatus",
-            "Al pasar tu pluma por NFC, LibreLink registra tus dosis. Estamos comprobando si Abbott comparte esas dosis con LibreLinkUp (la vía de seguidores que usa esta app). Pulsa el botón para comprobarlo ahora."),
+            "Si tu app oficial no reconoce tu pluma inteligente, tus dosis no entran solas por NFC: apúntalas aquí, en Bolos rápidos, y de aquí pueden subir a LibreView para tu equipo médico. Pulsa el botón para comprobar si alguna dosis de la pluma llega a LibreLinkUp."),
             13, false, MUTED);
         ins.addView(nfcStatus);
         ins.addView(ghostBtn("Comprobar dosis NFC en LibreLinkUp", v -> {
@@ -461,7 +600,7 @@ public class MainActivity extends Activity {
         }));
         ins.addView(tv(HealthLog.effectsText(this), 13, false, MUTED));
 
-        // Informe para el equipo médico con dashboard (Patrones, v2.3)
+        // Informe para la endocrina con dashboard (Patrones, v2.3)
         currentPage = pagePatterns;
         reportDashboard = card(); pagePatterns.addView(reportDashboard);
         buildReportDashboard();
@@ -475,7 +614,7 @@ public class MainActivity extends Activity {
 
         // Registro (página Registro; historial en su página)
         currentPage = pageLog;
-        LinearLayout reg = section("📝  Registro e historial");
+        LinearLayout reg = section("Registro e historial");
         reg.addView(fieldLabel("Hidratos de la comida (gramos)"));
         reg.addView(explain("Para estimar los hidratos activos y afinar la predicción. Ejemplo: un plato de pasta, unos 60 g. Déjalo vacío si no comes."));
         EditText carbs = field("Ejemplo: 60", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -500,14 +639,14 @@ public class MainActivity extends Activity {
         }));
         currentPage = pageHistory;
         LinearLayout histCard = card(); pageHistory.addView(histCard);
-        histCard.addView(tv("🕘  Historial", 17, true, TXT));
+        histCard.addView(tv("Historial", 17, true, TXT));
         histCard.addView(tv("Toca un registro para editarlo o borrarlo. Las dosis importadas se marcan con su origen.", 12, false, MUTED));
         logList = new LinearLayout(this); logList.setOrientation(LinearLayout.VERTICAL); histCard.addView(logList);
         showLogs();
 
         // Colores y límites (Ajustes)
         currentPage = pageSettings;
-        LinearLayout col = section("🎨  Colores y límites");
+        LinearLayout col = section("Colores y límites");
         col.addView(tv("Verde dentro de tu rango, aunque suba. Amarillo fuera. Rojo solo muy al límite, flecha doble pegado al límite o si la predicción cruza el rojo en 15 min.", 14, false, MUTED));
         LinearLayout limLow = sliderField("Límite bajo",
             "Por debajo de aquí estás bajo (amarillo). Lo habitual: 70 mg/dL.",
@@ -535,14 +674,14 @@ public class MainActivity extends Activity {
         }));
 
         // Pantalla de bloqueo y reloj (como Dulce)
-        LinearLayout notif = section("🔒  Pantalla de bloqueo y reloj");
+        LinearLayout notif = section("Pantalla de bloqueo y reloj");
         notif.addView(switchRow("Notificación en vivo (bloqueo y panel)",
                 GlucoseNotification.enabled(this), on -> {
                     if (on) askNotifPermission();
                     GlucoseNotification.setEnabled(this, on);
                 }));
         if (GlucoseNotification.isMinimized(this))
-            notif.addView(tv("⚠ Android está minimizando la notificación. Súbela a importancia normal en los ajustes del sistema para verla arriba del panel.", 14, true, 0xFFFCA5A5));
+            notif.addView(tv("⚠ Android está minimizando la notificación. Súbela a importancia normal en los ajustes del sistema para verla arriba del panel.", 14, true, TH.danger));
         if (android.os.Build.VERSION.SDK_INT >= 36) {
             notif.addView(switchRow("Chip en barra de estado (Android 16)",
                     GlucoseNotification.chipEnabled(this), on -> {
@@ -563,7 +702,7 @@ public class MainActivity extends Activity {
         notif.addView(ghostBtn("Ajustes de notificación del sistema", v -> openNotifSettings()));
         notif.addView(tv(batteryStatus(), 13, false, MUTED));
         notif.addView(ghostBtn("Permitir actividad en segundo plano (batería)", v -> openBatterySettings()));
-        notif.addView(tv("Algunos fabricantes pueden dormir la app y dejar antiguos el widget y la notificación. Si pasa: pulsa el botón de arriba y permite el uso de batería sin restricciones; en Ajustes → Batería → Mi Diabetes deja «Actividad en segundo plano» activada y, si aparece, el inicio automático permitido.", 13, false, MUTED));
+        notif.addView(tv("tu móvil", 13, false, MUTED));
         notif.addView(ghostBtn("Probar colores (verde, amarillo, rojo)", v -> {
             askNotifPermission(); GlucoseNotification.testColors(this);
         }));
@@ -571,9 +710,9 @@ public class MainActivity extends Activity {
         notif.addView(ghostBtn("Revisar diagnóstico", v -> diag.setText(GlucoseNotification.diagnostic(this))));
 
         // Burbuja flotante de glucosa (v2.4)
-        LinearLayout bub = section("🫧  Burbuja flotante de glucosa");
+        LinearLayout bub = section("Burbuja flotante de glucosa");
         bub.addView(tv("Una burbuja con tu glucosa, color y flecha flotando sobre las demás apps. Se arrastra con el dedo, un toque abre Mi Diabetes y una pulsación larga la oculta. Se actualiza con las lecturas que ya descarga la app, sin gasto extra de batería.", 13, false, MUTED));
-        bub.addView(tv("Necesita el permiso «Mostrar sobre otras apps». Al activarla te llevo a ese ajuste: busca Mi Diabetes y permite mostrar sobre otras apps. Si tu móvil la duerme, deja también «Actividad en segundo plano» permitida para Mi Diabetes en Batería.", 13, false, MUTED));
+        bub.addView(tv("En tu tu móvil", 13, false, MUTED));
         bub.addView(switchRow("Burbuja flotante activada", BubbleService.enabled(this), on -> {
             if (on) {
                 BubbleService.setEnabled(this, true);
@@ -627,7 +766,7 @@ public class MainActivity extends Activity {
                 v -> bubbleDiagLine.setText(BubbleService.diagnostic(this))));
 
         // Widget de registro rápido: botones y cantidades configurables
-        LinearLayout qw = section("⚡  Widget de registro rápido");
+        LinearLayout qw = section("Widget de registro rápido");
         qw.addView(tv("Botones de un toque en tu pantalla de inicio: basal, "
             + HealthLog.rapidName(this) + ", hidratos, ejercicio y contexto, "
             + "sin abrir la app. Elige qué se ve y con qué cantidades; el "
@@ -650,35 +789,34 @@ public class MainActivity extends Activity {
                 on -> QuickConfig.setShow(this, "showContext", on)));
         float[] ra = QuickConfig.rapidAmounts(this);
         float[] ca = QuickConfig.carbAmounts(this);
-        LinearLayout[] qSliders = new LinearLayout[6];
-        qSliders[0] = sliderField(HealthLog.rapidName(this) + " botón 1",
-            "Unidades del primer botón de rápida.", 0.5f, 10f, ra[0], 0.5f, "u");
-        qSliders[1] = sliderField(HealthLog.rapidName(this) + " botón 2",
-            "Unidades del segundo botón de rápida.", 0.5f, 10f, ra[1], 0.5f, "u");
-        qSliders[2] = sliderField(HealthLog.rapidName(this) + " botón 3",
-            "Unidades del tercer botón de rápida.", 0.5f, 15f, ra[2], 0.5f, "u");
-        qSliders[3] = sliderField("Hidratos botón 1",
-            "Gramos del primer botón de hidratos. Para una hipo, lo habitual son 15 g.",
-            5f, 60f, ca[0], 5f, "g");
-        qSliders[4] = sliderField("Hidratos botón 2",
-            "Gramos del segundo botón de hidratos.", 5f, 90f, ca[1], 5f, "g");
-        qSliders[5] = sliderField("Hidratos botón 3",
-            "Gramos del tercer botón de hidratos.", 5f, 120f, ca[2], 5f, "g");
-        for (LinearLayout q : qSliders) qw.addView(q);
+        LinearLayout[] qSliders = new LinearLayout[12];
+        for (int i = 0; i < 6; i++) {
+            qSliders[i] = sliderField(HealthLog.rapidName(this) + " botón " + (i + 1),
+                "Unidades de este botón. En comidas puedes necesitar 12 o 16: por eso hay botones grandes y selector −/+.",
+                0f, 30f, ra[i], 1f, "u");
+            qw.addView(qSliders[i]);
+        }
+        for (int i = 0; i < 6; i++) {
+            qSliders[6 + i] = sliderField("Hidratos botón " + (i + 1),
+                "Gramos de este botón. Para una hipo, lo habitual son 15 g; una comida grande puede ser 75-90 g.",
+                0f, 150f, ca[i], 5f, "g");
+            qw.addView(qSliders[6 + i]);
+        }
         TextView qwStatus = tv("", 13, false, MUTED); qw.addView(qwStatus);
-        qw.addView(btn("Guardar cantidades del widget", v -> {
-            QuickConfig.saveAmounts(this,
-                new float[]{sliderVal(qSliders[0]), sliderVal(qSliders[1]),
-                            sliderVal(qSliders[2])},
-                new float[]{sliderVal(qSliders[3]), sliderVal(qSliders[4]),
-                            sliderVal(qSliders[5])});
-            qwStatus.setText("Guardado ✓ El widget ya muestra las nuevas cantidades.");
+        qw.addView(btn("Guardar cantidades", v -> {
+            float[] nr = new float[6], nc = new float[6];
+            for (int i = 0; i < 6; i++) {
+                nr[i] = sliderVal(qSliders[i]);
+                nc[i] = sliderVal(qSliders[6 + i]);
+            }
+            QuickConfig.saveAmounts(this, nr, nc);
+            qwStatus.setText("Guardado ✓ Widget y registro ya muestran las nuevas cantidades.");
         }));
         qw.addView(ghostBtn("Añadir widget de registro rápido",
                 v -> pinWidget(QuickLogWidget.class)));
 
         // Android Auto
-        LinearLayout car = section("🚗  Android Auto");
+        LinearLayout car = section("Android Auto");
         SharedPreferences st = getSharedPreferences("state", MODE_PRIVATE);
         String aaClient = st.getString("aaLastClient", "");
         long aaTime = st.getLong("aaLastClientTime", 0);
@@ -692,15 +830,10 @@ public class MainActivity extends Activity {
             + "completa, pero compite con tu música y al ponerla desaparece. "
             + "Solo plantilla: pantalla de coche de verdad, pero instalada por "
             + "APK Android Auto suele ocultarla."));
-        Spinner carModeSpinner = new Spinner(this);
-        String[] carModes = {"💬 Mensajes (no quita la música)",
-                             "🎵 Música (pantalla, compite con la música)",
-                             "🖥 Solo plantilla"};
-        ArrayAdapter<String> carAdapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, carModes);
-        carAdapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item);
-        carModeSpinner.setAdapter(carAdapter);
+        String[] carModes = {"Mensajes (no quita la música)",
+                             "Música (pantalla, compite con la música)",
+                             "Solo plantilla"};
+        Spinner carModeSpinner = themedSpinner(carModes);
         carModeSpinner.setSelection(
                 CarMessaging.MODE_MUSIC.equals(CarMessaging.mode(this)) ? 1
                 : CarMessaging.MODE_TEMPLATE.equals(CarMessaging.mode(this)) ? 2 : 0);
@@ -751,30 +884,30 @@ public class MainActivity extends Activity {
 
 
         // Chat de comida: ratio, sensibilidad, objetivo y clave de IA
-        LinearLayout fc = section("💬  Chat de comida e IA");
-        fc.addView(tv("Para calcular unidades necesito tus valores de verdad, los que te dio tu equipo médico. Sin confirmarlos, el chat estima gramos pero NO inventa dosis.", 13, false, MUTED));
+        LinearLayout fc = section("Chat de comida e IA");
+        fc.addView(tv("Para calcular unidades necesito tus valores de verdad, los que te dio tu endocrina. Sin confirmarlos, el chat estima gramos pero NO inventa dosis.", 13, false, MUTED));
         LinearLayout fcRatio = sliderField("Tu ratio de hidratos",
-            "Gramos que cubre 1 unidad de " + HealthLog.rapidName(this) + ". Ejemplo: si te pones 1 u por cada 10 g, pon 10. Te lo da tu equipo médico; si no lo sabes, pregúntaselo antes de confirmar.",
+            "Gramos que cubre 1 unidad de " + HealthLog.rapidName(this) + ". Ejemplo: si te pones 1 u por cada 10 g, pon 10. Te lo da tu endocrina; si no lo sabes, pregúntaselo antes de confirmar.",
             4, 30, HealthLog.ratio(this), 1, "g por u");
         LinearLayout fcSens = sliderField("Tu factor de corrección (sensibilidad)",
-            "Cuánto baja tu glucosa 1 unidad. Ejemplo: si 1 u te baja unos 40 mg/dL, pon 40. También te lo da tu equipo médico.",
+            "Cuánto baja tu glucosa 1 unidad. Ejemplo: si 1 u te baja unos 40 mg/dL, pon 40. También te lo da tu endocrina.",
             10, 100, HealthLog.sensitivity(this), 5, "mg/dL por u");
         LinearLayout fcTarget = sliderField("Tu glucosa objetivo",
-            "El valor al que quieres llegar antes de comer. Ejemplo habitual: 110 mg/dL. El que te haya marcado tu equipo médico.",
+            "El valor al que quieres llegar antes de comer. Ejemplo habitual: 110 mg/dL. El que te haya marcado tu endocrina.",
             80, 160, FoodChat.targetGlucose(this), 5, "mg/dL");
         fc.addView(fcRatio); fc.addView(fcSens); fc.addView(fcTarget);
         TextView fcStatus = tv(FoodChat.doseConfigured(this)
             ? "✓ Valores confirmados: el chat ya calcula unidades paso a paso."
             : "⚠ Aún sin confirmar: el chat no calculará unidades hasta que guardes tus valores.",
-            13, true, FoodChat.doseConfigured(this) ? 0xFF4ADE80 : 0xFFFBBF24);
+            13, true, FoodChat.doseConfigured(this) ? TH.ok : TH.warn);
         fc.addView(fcStatus);
         fc.addView(btn("Confirmar mis valores", v -> {
             FoodChat.saveDoseParams(this, sliderVal(fcRatio), sliderVal(fcSens), sliderVal(fcTarget));
             fcStatus.setText("✓ Valores confirmados: el chat ya calcula unidades paso a paso.");
-            fcStatus.setTextColor(0xFF4ADE80);
+            fcStatus.setTextColor(TH.ok);
             Toast.makeText(this, "Valores guardados", Toast.LENGTH_SHORT).show();
         }));
-        fc.addView(fieldLabel("🤖 Tu clave de IA (Gemini) para analizar fotos"));
+        fc.addView(fieldLabel("Tu clave de IA (Gemini) para analizar fotos"));
         fc.addView(explain("Sin clave, el chat estima por texto y tus platos frecuentes; no hay reconocimiento real de foto en el móvil. Con tu clave gratuita de Google, la foto se analiza de verdad. Cómo conseguirla: entra en aistudio.google.com/apikey con tu cuenta de Google, pulsa «Create API key» y pégala aquí. Se guarda cifrada solo en este móvil. La foto solo se envía a Google cuando pulsas «Analizar comida», nunca antes. Déjalo vacío y guarda para borrarla."));
         EditText aiKey = field(FoodChat.hasAiKey(this) ? "Clave guardada ✓ (pega otra para cambiarla, vacío para borrarla)"
                 : "Pega aquí tu clave de Gemini",
@@ -792,13 +925,13 @@ public class MainActivity extends Activity {
                 : "Clave borrada. El chat estimará por texto.");
             Toast.makeText(this, "Hecho", Toast.LENGTH_SHORT).show();
         }));
-        fc.addView(fieldLabel("🧠 Platos que he aprendido de tus correcciones"));
+        fc.addView(fieldLabel("Platos que he aprendido de tus correcciones"));
         TextView learnedTv = tv(FoodChat.learnedText(this), 13, false, MUTED);
         fc.addView(learnedTv);
         fc.addView(ghostBtn("Olvidar platos aprendidos", v -> {
             FoodChat.clearLearned(this); learnedTv.setText(FoodChat.learnedText(this));
         }));
-        fc.addView(fieldLabel("⚡ Caché de platos conocidos"));
+        fc.addView(fieldLabel("Caché de platos conocidos"));
         TextView cacheTv = tv("Platos/fotos ya estimados guardados: " + FoodChat.cacheCount(this)
             + ". Si repites el mismo plato o la misma foto, te respondo al instante sin llamar a la IA (puedes corregir los gramos igual).",
             13, false, MUTED);
@@ -808,8 +941,93 @@ public class MainActivity extends Activity {
             cacheTv.setText("Caché vaciada. La próxima estimación de cada plato volverá a analizarse.");
         }));
 
+        // Sincronizar bolos a LibreView (segundo dispositivo, identidad
+        // contraria a la de la app oficial que sube la glucosa)
+        LinearLayout lv = section("Sincronizar bolos a LibreView");
+        lv.addView(tv("Lo que registres aquí (insulina rápida, basal e hidratos) puede subirse a tu cuenta de LibreView como un segundo dispositivo («" + LibreViewSync.secondDeviceName(this) + "»), para que tu endocrina lo vea junto a la glucosa que sube " + LibreViewSync.officialAppName(this) + ". Registrar el bolo aquí es la vía para que llegue. Tu app oficial no se toca: sigue subiendo tu glucosa y llevando tus alarmas.", 13, false, MUTED));
+        lv.addView(tv("⚠ Regla de oro: cada dosis se registra en UNA sola app. Si tu pluma ya la registra en tu app oficial por NFC, no la apuntes también aquí o contará dos veces en los totales de tu equipo médico. Lo importado de la pluma nunca se re-sube, y tu historial antiguo tampoco.", 13, true, TH.warn));
+        lv.addView(tv("Es una vía no oficial (la que usan Juggluco/Sukrara): Abbott podría cambiarla y dejar de funcionar. Tu contraseña de LibreView se guarda cifrada solo en este móvil, nunca sale de aquí salvo para entrar en LibreView. Empieza apagado: primero haremos una prueba con una nota, sin ninguna dosis.", 13, false, MUTED));
+        TextView lvDtid = tv(LibreViewSync.dtidText(this), 13, false, MUTED);
+        lv.addView(lvDtid);
+        TextView lvStatus = tv(LibreViewSync.statusText(this), 13, true, ACCENT);
+        lv.addView(switchRow("Sincronizar bolos a LibreView",
+                LibreViewSync.enabled(this), on -> {
+                    LibreViewSync.setEnabled(this, on);
+                    lvStatus.setText(LibreViewSync.statusText(this));
+                }));
+        lv.addView(fieldLabel("Tu correo de LibreView"));
+        lv.addView(explain("El de tu cuenta de LibreView (la de los informes de tu endocrina), no el de la cuenta seguidora de LibreLinkUp. Ejemplo: el correo con el que entras en libreview.com."));
+        EditText lvEmail = field("Correo de LibreView",
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        lvEmail.setText(LibreViewSync.savedEmail(this));
+        lv.addView(lvEmail);
+        lv.addView(fieldLabel("Tu contraseña de LibreView"));
+        lv.addView(explain("Solo se guarda cifrada en este móvil. Déjala vacía y guarda para borrarla."));
+        EditText lvPass = field(LibreViewSync.hasCredentials(this)
+                ? "Contraseña guardada ✓ (escribe otra para cambiarla)"
+                : "Contraseña de LibreView",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        lv.addView(lvPass);
+        lv.addView(btn("Guardar cuenta de LibreView", v -> {
+            String pass = lvPass.getText().toString();
+            if (pass.isEmpty() && LibreViewSync.hasCredentials(this)
+                    && lvEmail.getText().toString().trim()
+                            .equals(LibreViewSync.savedEmail(this))) {
+                lvStatus.setText("Cuenta ya guardada ✓ " + LibreViewSync.statusText(this));
+                return;
+            }
+            LibreViewSync.saveCredentials(this, lvEmail.getText().toString(), pass);
+            lvPass.setText("");
+            lvStatus.setText(LibreViewSync.hasCredentials(this)
+                ? "Cuenta guardada cifrada en este móvil ✓\n" + LibreViewSync.statusText(this)
+                : "Cuenta borrada. No se subirá nada.");
+        }));
+        lv.addView(fieldLabel("Prueba guiada (hazla en este orden)"));
+        lv.addView(tv("1) Activa el interruptor y guarda tu cuenta.\n"
+                + "2) Pulsa «Enviar nota de prueba»: sube solo una nota que dice «Prueba Mi Diabetes, ignorar», ninguna dosis. Si te dice que hay otro dispositivo activo, lee el aviso antes de confirmar nada.\n"
+                + "3) Entra en LibreView y comprueba que la nota sale UNA sola vez (dispositivo «" + LibreViewSync.secondDeviceName(this) + "») y que tu glucosa de " + LibreViewSync.officialAppName(this) + " sigue llegando y tus alarmas siguen igual.\n"
+                + "4) Si está bien, pulsa «La prueba se ve bien» y borra la nota de prueba.\n"
+                + "5) Registra tu primer bolo real aquí (que no esté ya en tu app oficial ni en tu pluma) y pulsa «Enviar un bolo de prueba». Hasta que la prueba esté verificada no se sube nada solo.", 13, false, MUTED));
+        java.util.function.Consumer<String> lvRun = what -> {
+            lvStatus.setText("Enviando a LibreView…");
+            new Thread(() -> {
+                String r;
+                switch (what) {
+                    case "note": r = LibreViewSync.sendTestNote(this); break;
+                    case "delnote": r = LibreViewSync.deleteTestNote(this); break;
+                    case "bolo": r = LibreViewSync.sendOneBolo(this); break;
+                    case "takeover": r = LibreViewSync.takeoverAndSync(this); break;
+                    default: r = LibreViewSync.syncNow(this, null, false);
+                }
+                runOnUiThread(() -> {
+                    lvStatus.setText(r + "\n" + LibreViewSync.statusText(this));
+                    lvDtid.setText(LibreViewSync.dtidText(this));
+                    showLogs();
+                });
+            }).start();
+        };
+        lv.addView(ghostBtn("1 · Enviar nota de prueba a LibreView",
+                v -> lvRun.accept("note")));
+        lv.addView(ghostBtn("2 · La prueba se ve bien en LibreView ✓", v -> {
+            String r = LibreViewSync.confirmVerified(this);
+            lvStatus.setText(r + "\n" + LibreViewSync.statusText(this));
+        }));
+        lv.addView(ghostBtn("Borrar la nota de prueba de LibreView",
+                v -> lvRun.accept("delnote")));
+        lv.addView(ghostBtn("3 · Enviar un bolo de prueba (el más antiguo pendiente)",
+                v -> lvRun.accept("bolo")));
+        lv.addView(ghostBtn("Enviar ahora todo lo pendiente",
+                v -> lvRun.accept("all")));
+        lv.addView(ghostBtn("Usar este móvil como segundo dispositivo (solo si te lo pide arriba)", v ->
+            dialogBuilder()
+                .setTitle("¿Usar este móvil como segundo dispositivo?")
+                .setMessage(LibreViewSync.takeoverDialogText(this))
+                .setPositiveButton("Sí, usar este móvil", (d, w) -> lvRun.accept("takeover"))
+                .setNegativeButton("Cancelar", null).show()));
+        lv.addView(tv("Si algo sale duplicado o mal, en LibreView → Mis dispositivos puedes borrar el segundo dispositivo («" + LibreViewSync.secondDeviceName(this) + "») con todos sus datos sin tocar la glucosa de " + LibreViewSync.officialAppName(this) + ". Y apaga aquí el interruptor.", 12, false, MUTED));
+
         // Actividad Google Fit vía Health Connect (v2.4)
-        LinearLayout stp = section("👣  Actividad (Google Fit)");
+        LinearLayout stp = section("Actividad (Google Fit)");
         stepsStatusLine = tv(stepsStatusText(), 14, false, MUTED); stp.addView(stepsStatusLine);
         stp.addView(btn("Conectar actividad (todos los tipos)", v -> connectSteps()));
         stp.addView(ghostBtn("Actualizar actividad ahora", v -> refreshSteps(true)));
@@ -829,60 +1047,107 @@ public class MainActivity extends Activity {
                 }
             }));
         stp.addView(tv(Steps.helpText(), 13, false, MUTED));
-        stp.addView(tv("Tu actividad se usa como contexto: pasos, distancia, sesiones y calorías activas recientes empujan la predicción a la baja con prudencia (sin duplicar si ya registraste ejercicio), y salen en tu informe para el equipo médico. El dashboard completo está en Patrones.", 13, false, MUTED));
+        stp.addView(tv("Tu actividad se usa como contexto: pasos, distancia, sesiones y calorías activas recientes empujan la predicción a la baja con prudencia (sin duplicar si ya registraste ejercicio), y salen en tu informe para la endocrina. El dashboard completo está en Patrones.", 13, false, MUTED));
 
         // Ayuda
-        LinearLayout help = section("ℹ️  Ayuda");
-        help.addView(tv("LibreLink sigue siendo tu app principal: alarmas y datos para tu equipo médico. No la desinstales. El chat de comida estima y muestra el cálculo con tus valores; la decisión de pincharte es tuya.\n\nBatería: sin servicios permanentes; se actualiza sola cada 5 minutos por defecto (cada minuto solo si lo activas en «Pantalla de bloqueo y reloj») y al abrirla o tocar el widget.", 14, false, MUTED));
-        // Acerca de / About: firma de autor
-        LinearLayout about = section("✍️  Acerca de");
-        about.addView(tv("Mi Diabetes · Versión 2.5", 16, true, TXT));
-        about.addView(tv("Creada por Mario Berlanga (DekTool)", 15, true, ACCENT));
-        about.addView(tv("Tu glucosa de un vistazo: widget, pantalla de bloqueo, barra de estado, banner en Android Auto y ordenador, vía tu cuenta seguidora de LibreLinkUp. Pensada para consumir muy poca batería, con colores por rango, predicción, insulina e hidratos activos, registro en segundos y chat de comidas.", 14, false, MUTED));
-        about.addView(tv("App no oficial y complementaria: LibreLink sigue siendo tu app principal, con sus alarmas y el envío de datos a tu equipo médico. No la desinstales por usar esta.\n\n© 2026 Mario Berlanga (DekTool) · Licencia MIT", 14, false, MUTED));
+        LinearLayout help = section("Ayuda");
+        help.addView(tv("Tu app oficial (LibreLink o la app Libre) lleva tus alarmas y la glucosa que ve tu equipo médico: no la desinstales por usar esta. Si tu pluma no se registra en ella, apunta las dosis aquí y pueden subir a LibreView desde esta app. El chat de comida estima y muestra el cálculo con tus valores; la decisión de pincharte es tuya.\n\nBatería: sin servicios permanentes; se actualiza sola cada 5 minutos por defecto (cada minuto solo si lo activas en «Pantalla de bloqueo y reloj») y al abrirla o tocar el widget.", 14, false, MUTED));
         help.addView(ghostBtn("Desconectar y borrar credenciales", v -> {
             secure.clear(); getSharedPreferences("state", MODE_PRIVATE).edit().clear().apply();
             GlucoseWidget.updateAll(this); GlucoseGraphWidget.updateAll(this); GlucoseNotification.cancel(this); build();
         }));
         updateDashboard();
         // v2.5: al reconstruir (refresh/cámara) quedarse en la pestaña
-        // donde estabas, no echarte a Inicio.
+        // donde estaba el usuario, no echarle a Inicio.
         showPage(currentTabIndex);
+        if (focusChatPending) { focusChatPending = false; scrollToChat(); }
     }
 
-    /** Registro rápido de un toque (inicio y pestaña Registro). */
+    /** Bolos rápidos compactos v2.6 (inicio y pestaña Registro):
+     *  Rápida 2·4·6·8·12·16 e hidratos 15·30·45·60·75·90 editables en
+     *  Ajustes, selector −/+ y botón Registrar, como la propuesta con VB. */
     private void buildQuickCard(LinearLayout page){
         LinearLayout quick = card(); page.addView(quick);
-        quick.addView(tv("⚡ Registro rápido", 17, true, TXT));
-        LinearLayout row1 = chipRow(); quick.addView(row1);
-        row1.addView(chip("🍞 15 g", v -> quickLog("carbs", 15, "rápido")));
-        row1.addView(chip("🍞 30 g", v -> quickLog("carbs", 30, "rápido")));
-        row1.addView(chip("🍞 45 g", v -> quickLog("carbs", 45, "rápido")));
-        LinearLayout row2 = chipRow(); quick.addView(row2);
-        row2.addView(chip("💉 " + HealthLog.rapidName(this) + " 1 u", v -> quickLog("rapid", 1, "")));
-        row2.addView(chip("💉 " + HealthLog.rapidName(this) + " 2 u", v -> quickLog("rapid", 2, "")));
-        row2.addView(chip("💉 " + HealthLog.rapidName(this) + " 4 u", v -> quickLog("rapid", 4, "")));
-        row2.addView(chip("🌙 " + HealthLog.basalName(this) + " " + fmtNum(HealthLog.basalDose(this)) + " u",
+        quick.addView(tv("Bolos rápidos", 17, true, TXT));
+        TextView amountLine = tv("", 15, true, ACCENT);
+        Button registerBtn = btn("Registrar", v -> {
+            if (selRapidUi <= 0 && selCarbsUi <= 0) {
+                Toast.makeText(this, "Elige primero unidades y/o gramos",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (selCarbsUi > 0) HealthLog.add(this, "carbs", selCarbsUi, "rápido");
+            if (selRapidUi > 0) HealthLog.add(this, "rapid", selRapidUi, "");
+            Toast.makeText(this, "Registrado ✓ "
+                    + (selRapidUi > 0 ? fmtNum(selRapidUi) + " u " : "")
+                    + (selCarbsUi > 0 ? fmtNum(selCarbsUi) + " g" : ""),
+                    Toast.LENGTH_SHORT).show();
+            selRapidUi = 0; selCarbsUi = 0;
+            Predictor.recompute(this); afterFetch(); showLogs();
+            updateIobLine(); updateDashboard();
+            build(); // refresca selección y cantidades
+        });
+        Runnable refreshSel = () -> {
+            amountLine.setText((selRapidUi > 0
+                    ? HealthLog.rapidName(this) + " " + fmtNum(selRapidUi) + " u" : "Sin unidades")
+                    + "  ·  " + (selCarbsUi > 0 ? fmtNum(selCarbsUi) + " g" : "sin gramos"));
+            registerBtn.setText("Registrar"
+                    + (selRapidUi > 0 ? " " + fmtNum(selRapidUi) + " u" : "")
+                    + (selRapidUi > 0 && selCarbsUi > 0 ? " +" : "")
+                    + (selCarbsUi > 0 ? " " + fmtNum(selCarbsUi) + " g" : ""));
+        };
+        quick.addView(tv(HealthLog.rapidName(this) + " (unidades)", 15, true, TXT));
+        LinearLayout rRow = chipRow(); quick.addView(rRow);
+        for (float u : QuickConfig.rapidAmounts(this)) {
+            Button b = chip(fmtNum(u), v -> {
+                selRapidUi = Math.abs(selRapidUi - u) < 0.01 ? 0 : u;
+                refreshSel.run();
+            });
+            if (Math.abs(selRapidUi - u) < 0.01) { b.setBackground(roundFlat(ACCENT, 14)); b.setTextColor(ON_ACCENT); }
+            rRow.addView(b);
+        }
+        LinearLayout rStep = chipRow(); quick.addView(rStep);
+        rStep.addView(chip("− 1 u", v -> {
+            selRapidUi = Math.max(0, selRapidUi - 1); refreshSel.run(); }));
+        rStep.addView(chip("+ 1 u", v -> {
+            selRapidUi = Math.min(40, selRapidUi + 1); refreshSel.run(); }));
+        rStep.addView(chip("🌙 " + HealthLog.basalName(this) + " "
+                + fmtNum(HealthLog.basalDose(this)) + " u",
                 v -> quickLog("basal", HealthLog.basalDose(this), "")));
-        LinearLayout row3 = chipRow(); quick.addView(row3);
-        row3.addView(chip("🏃 Ejercicio", v -> quickLog("exercise", 0, "")));
-        row3.addView(chip("🍺 Alcohol", v -> quickLog("context", 0, "Alcohol")));
-        row3.addView(chip("🤒 Enfermo", v -> quickLog("context", 0, "Enfermedad")));
-        LinearLayout row4 = chipRow(); quick.addView(row4);
-        row4.addView(chip("😴 Mala noche", v -> quickLog("context", 0, "Mala noche")));
-        row4.addView(chip("😖 Estrés", v -> quickLog("context", 0, "Estrés")));
-        row4.addView(chip("🍔 Comida grasa", v -> quickLog("context", 0, "Comida grasa")));
-        quick.addView(tv("Un toque y queda guardado con la hora. Editar/borrar en «Registro e historial».", 12, false, MUTED));
-
-
+        quick.addView(tv("Hidratos (gramos)", 15, true, TXT));
+        LinearLayout cRow = chipRow(); quick.addView(cRow);
+        for (float g : QuickConfig.carbAmounts(this)) {
+            Button b = chip(fmtNum(g), v -> {
+                selCarbsUi = Math.abs(selCarbsUi - g) < 0.01 ? 0 : g;
+                refreshSel.run();
+            });
+            if (Math.abs(selCarbsUi - g) < 0.01) { b.setBackground(roundFlat(ACCENT, 14)); b.setTextColor(ON_ACCENT); }
+            cRow.addView(b);
+        }
+        LinearLayout cStep = chipRow(); quick.addView(cStep);
+        cStep.addView(chip("− 5 g", v -> {
+            selCarbsUi = Math.max(0, selCarbsUi - 5); refreshSel.run(); }));
+        cStep.addView(chip("+ 5 g", v -> {
+            selCarbsUi = Math.min(200, selCarbsUi + 5); refreshSel.run(); }));
+        cStep.addView(chip("🏃 Ejercicio", v -> quickLog("exercise", 0, "")));
+        quick.addView(amountLine);
+        quick.addView(registerBtn);
+        LinearLayout ctx = chipRow(); quick.addView(ctx);
+        ctx.addView(chip("🍺 Alcohol", v -> quickLog("context", 0, "Alcohol")));
+        ctx.addView(chip("🤒 Enfermo", v -> quickLog("context", 0, "Enfermedad")));
+        ctx.addView(chip("😴 Mala noche", v -> quickLog("context", 0, "Mala noche")));
+        ctx.addView(chip("🍔 Comida grasa", v -> quickLog("context", 0, "Comida grasa")));
+        quick.addView(tv("Elige cantidad o ajusta con −/+ y pulsa Registrar. "
+                + "Cantidades editables en Ajustes → Widget de registro rápido. "
+                + "Editar/borrar en «Registro e historial».", 12, false, MUTED));
+        refreshSel.run();
     }
-
 
     // ---------- Asistente personal de diabetes (v2.4) ----------
     private void buildAssistantCard(LinearLayout page){
         LinearLayout card = card(); page.addView(card);
-        card.addView(tv("🤖  Tu asistente", 17, true, TXT));
-        card.addView(explain("Mensajes para ti, aprendidos de tus correcciones, comidas, pasos y patrones. Solo diabetes: no cambio dosis ni ratio, y no sustituyo a tu equipo médico ni a LibreLink. "
+        card.addView(tv("Tu asistente", 17, true, TXT));
+        card.addView(explain("Mensajes para ti, aprendidos de tus correcciones, comidas, pasos y patrones. Solo diabetes: no cambio dosis ni ratio, y no sustituyo a tu endocrina ni a tu app Libre. "
             + (FoodChat.hasAiKey(this)
                 ? "Con tu clave Gemini respondo conversando; tu contexto solo se envía cuando preguntas."
                 : "Sin clave de IA funciono en local, con lo aprendido en tu móvil. Si pones tu clave Gemini en Ajustes, respondo conversando.")));
@@ -894,7 +1159,7 @@ public class MainActivity extends Activity {
                 InputType.TYPE_CLASS_TEXT);
         card.addView(assistantInput);
         card.addView(btn("Preguntar a mi asistente", v -> askAssistant()));
-        card.addView(ghostBtn("📤 Compartir resumen con Muse", v -> Assistant.share(this, null)));
+        card.addView(ghostBtn("Compartir resumen con Muse", v -> Assistant.share(this, null)));
         card.addView(tv("Compartir prepara un texto con tu resumen para enviarlo donde elijas (por ejemplo, pegarlo en tu chat con Muse). No hay conexión directa entre esta app y Muse: tú decides qué compartes y cuándo.", 12, false, MUTED));
     }
     private void refreshAssistant(){
@@ -947,7 +1212,7 @@ public class MainActivity extends Activity {
     private void buildActivityDashboard(){
         if (activityDashboard == null) return;
         activityDashboard.removeAllViews();
-        activityDashboard.addView(tv("🏃  Mi actividad", 19, true, TXT));
+        activityDashboard.addView(tv("Mi actividad", 19, true, TXT));
         activityDashboard.addView(tv("Google Fit → Health Connect → Mi Diabetes (solo lectura, un permiso por tipo).", 13, false, MUTED));
         long steps = Steps.todayCached(this);
         float dist = Steps.distKmToday(this);
@@ -1025,7 +1290,7 @@ public class MainActivity extends Activity {
     private void buildPatternDashboard(){
         if (patternDashboard == null) return;
         patternDashboard.removeAllViews();
-        patternDashboard.addView(tv("🧠  Mi patrón", 19, true, TXT));
+        patternDashboard.addView(tv("Mi patrón", 19, true, TXT));
         patternDashboard.addView(tv("Lo que la app va aprendiendo de tu diabetes en tu móvil.", 13, false, MUTED));
         Predictor.Stats st = Predictor.stats(this);
         Report.Period r14 = Report.period(this, 14);
@@ -1075,11 +1340,15 @@ public class MainActivity extends Activity {
             return t;
         }
         if (Steps.status(this) == Steps.UNAVAILABLE)
-            return "Health Connect no está en este móvil: instálalo desde Play Store y conecta Google Fit (Ajustes → Pasos te lo explica).";
+            return "Health Connect no está en este móvil: instálalo desde Play Store y conecta Google Fit (Ajustes → Actividad te lo explica).";
         if (Steps.status(this) == Steps.UPDATE_REQUIRED)
             return "Health Connect necesita actualizarse en Play Store para leer tus pasos de Google Fit.";
         if (!Steps.grantedCached(this))
             return "Conecta tu actividad de Google Fit (pasos, distancia, ejercicio, calorías): te sirve de contexto para la predicción y sale en el informe.";
+        if (Steps.diagEmptyStore(this))
+            return "Health Connect responde, pero está vacío: Google Fit aún no escribe ahí. En Ajustes → Actividad tienes el paso exacto para sincronizar Fit con Salud conectada.";
+        if ("error".equals(Steps.diagCode(this)))
+            return "No se pudo leer Health Connect: el error exacto está en Ajustes → Actividad (diagnóstico).";
         return "Aún sin actividad de hoy: revisa que Google Fit sincronice con Health Connect (Ajustes → Actividad).";
     }
     private String stepsStatusText(){
@@ -1093,8 +1362,6 @@ public class MainActivity extends Activity {
         if (today >= 0) b.append("\nHoy: ").append(Steps.fmt(today)).append(" pasos.");
         String act = Steps.activityShortLine(this);
         if (!act.isEmpty()) b.append("\n").append(act).append(".");
-        String err = Steps.lastError(this);
-        if (!err.isEmpty() && today < 0) b.append("\n").append(err);
         b.append("\n").append(Steps.diagnosticText(this));
         return b.toString();
     }
@@ -1137,18 +1404,25 @@ public class MainActivity extends Activity {
                     if (reportDashboard != null) buildReportDashboard();
                     buildActivityDashboard();
                 }
-                if (userInitiated)
-                    Toast.makeText(this, (f.ok || af.ok)
-                            ? "👣 " + Steps.fmt(Math.max(0, f.today)) + " pasos hoy"
-                                + (Steps.activityShortLine(this).isEmpty() ? ""
-                                    : " · " + Steps.activityShortLine(this))
-                            : (!f.error.isEmpty() ? f.error : af.error),
-                            Toast.LENGTH_LONG).show();
+                if (userInitiated) {
+                    String msg;
+                    if (!f.ok) msg = !f.error.isEmpty() ? f.error : af.error;
+                    else if (Steps.diagEmptyStore(this))
+                        msg = "Health Connect responde, pero está vacío: Google Fit no está escribiendo ahí. "
+                            + "En Ajustes → Actividad tienes el paso exacto.";
+                    else if (f.today == 0 && "stale".equals(Steps.diagCode(this)))
+                        msg = "Sin pasos hoy en Health Connect todavía (hay datos de días anteriores). "
+                            + "Abre Google Fit un minuto y reintenta; detalle en Ajustes → Actividad.";
+                    else msg = "👣 " + Steps.fmt(Math.max(0, f.today)) + " pasos hoy"
+                            + (Steps.activityShortLine(this).isEmpty() ? ""
+                                : " · " + Steps.activityShortLine(this));
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                }
             });
         }).start();
     }
 
-    // ---------- Informe dashboard para el equipo médico (v2.3) ----------
+    // ---------- Informe dashboard para la endocrina (v2.3) ----------
     private LinearLayout kpiRow(String[][] kpis){
         LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
@@ -1168,7 +1442,7 @@ public class MainActivity extends Activity {
     private void buildReportDashboard(){
         if (reportDashboard == null) return;
         reportDashboard.removeAllViews();
-        reportDashboard.addView(tv("📋  Informe para mi equipo médico", 19, true, TXT));
+        reportDashboard.addView(tv("Informe para mi endocrina", 19, true, TXT));
         String pname = GlucoseNotification.patientName(this);
         reportDashboard.addView(tv((pname.isEmpty() ? "" : pname + " · ")
                 + "Sensor Libre 2 vía LibreLinkUp · rango " + RangeColors.low(this)
@@ -1176,9 +1450,11 @@ public class MainActivity extends Activity {
         LinearLayout periodRow = chipRow(); reportDashboard.addView(periodRow);
         for (int d : new int[]{7, 14, 30}) {
             final int days = d;
-            Button b = chip((reportDays == d ? "● " : "") + d + " días", v -> {
+            Button b = chip(d + " días", v -> {
                 reportDays = days; buildReportDashboard();
             });
+            if (reportDays == d) { b.setBackground(roundFlat(ACCENT, 14));
+                b.setTextColor(ON_ACCENT); }
             periodRow.addView(b);
         }
         Report.Period r = Report.period(this, reportDays);
@@ -1213,7 +1489,7 @@ public class MainActivity extends Activity {
         }
         // Insulina e hidratos registrados
         double[] avg = HealthLog.dailyAverages(this, reportDays);
-        reportDashboard.addView(fieldLabel("💉 Insulina e hidratos registrados"));
+        reportDashboard.addView(fieldLabel("Insulina e hidratos registrados"));
         if (avg[3] > 0)
             reportDashboard.addView(tv(String.format(Locale.getDefault(),
                     "%s %.1f u/día · %s %.1f u/día · hidratos %.0f g/día · %d días con registro",
@@ -1222,7 +1498,7 @@ public class MainActivity extends Activity {
         else
             reportDashboard.addView(tv("Sin registros todavía: con el registro rápido salen aquí tu insulina e hidratos medios.", 13, false, MUTED));
         // Pasos
-        reportDashboard.addView(fieldLabel("👣 Pasos (Google Fit)"));
+        reportDashboard.addView(fieldLabel("Pasos (Google Fit)"));
         if (Steps.hasDailyData(this)) {
             long today = Steps.todayCached(this), avgSteps = Steps.avgDaily(this, 14);
             reportDashboard.addView(tv((today >= 0 ? "Hoy " + Steps.fmt(today) + " · " : "")
@@ -1242,7 +1518,7 @@ public class MainActivity extends Activity {
             bars.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(130)));
             reportDashboard.addView(bars);
         } else {
-            reportDashboard.addView(tv("Sin datos de pasos: conecta Google Fit vía Health Connect en Ajustes → Pasos y saldrán aquí.", 13, false, MUTED));
+            reportDashboard.addView(tv("Sin datos de pasos: conecta Google Fit vía Health Connect en Ajustes → Actividad y saldrán aquí.", 13, false, MUTED));
         }
         reportDashboard.addView(fieldLabel("En qué fijarse"));
         for (String s : Report.improvements(this))
@@ -1253,7 +1529,7 @@ public class MainActivity extends Activity {
             refresh(); refreshSteps(false); buildReportDashboard();
         }));
     }
-    /** Renderiza el dashboard a imagen y lo comparte (para el equipo médico). */
+    /** Renderiza el dashboard a imagen y lo comparte (para la endocrina). */
     private void shareReportImage(){
         try {
             int width = reportDashboard.getWidth();
@@ -1324,8 +1600,8 @@ public class MainActivity extends Activity {
     // ---------- Chat de comida (v2.2) ----------
     private TextView addChatBubble(String text, boolean mine){
         if (chatMessages == null) return null;
-        TextView t = tv(text, 15, false, mine ? 0xFF082F49 : TXT);
-        t.setBackground(round(mine ? ACCENT : CARD2, 16));
+        TextView t = tv(text, 15, false, mine ? ON_ACCENT : TXT);
+        t.setBackground(mine ? roundFlat(ACCENT, 16) : round(CARD2, 16));
         t.setPadding(dp(14), dp(10), dp(14), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.gravity = mine ? Gravity.END : Gravity.START;
@@ -1503,7 +1779,7 @@ public class MainActivity extends Activity {
         updateFoodCalc((float) e.grams);
         chatResultBox.addView(btn("Registrar gramos y unidades", v -> registerFood(true)));
         chatResultBox.addView(ghostBtn("Registrar solo los gramos", v -> registerFood(false)));
-        chatResultBox.addView(ghostBtn("📤 Compartir esta comida con Muse", v -> {
+        chatResultBox.addView(ghostBtn("Compartir esta comida con Muse", v -> {
             float g = sliderVal(chatGramsSlider);
             float u = sliderVal(chatUnitsSlider);
             String meal = (e.name.isEmpty() ? "Comida" : e.name) + ": ≈" + Math.round(g)
@@ -1514,7 +1790,7 @@ public class MainActivity extends Activity {
                     + (e.detail.isEmpty() ? "" : ". " + e.detail);
             Assistant.share(this, meal);
         }));
-        chatResultBox.addView(tv("Esto es una estimación con margen, no una orden: tú decides cuánto te pinchas. Nada se ha registrado todavía.", 12, true, 0xFFFBBF24));
+        chatResultBox.addView(tv("Esto es una estimación con margen, no una orden: tú decides cuánto te pinchas. Nada se ha registrado todavía.", 12, true, TH.warn));
     }
     private void updateFoodCalc(float grams){
         if (chatCalcLine == null) return;
@@ -1523,7 +1799,7 @@ public class MainActivity extends Activity {
         if (System.currentTimeMillis() - lastTime > 30 * 60000L) glucose = 0;
         FoodChat.Dose d = FoodChat.dose(this, grams, glucose);
         if (d == null) {
-            chatCalcLine.setText("Sin tu ratio y sensibilidad guardados no calculo unidades (no me los invento). Guárdalos en Ajustes → Mis insulinas o → 💬 Chat de comida e IA, o registra solo los gramos.");
+            chatCalcLine.setText("Sin tu ratio y sensibilidad guardados no calculo unidades (no me los invento). Guárdalos en Ajustes → Mis insulinas o → Chat de comida e IA, o registra solo los gramos.");
             return;
         }
         chatCalcLine.setText("🧮 Cálculo paso a paso (glucosa "
@@ -1557,8 +1833,16 @@ public class MainActivity extends Activity {
     }
     private Button chip(String label, View.OnClickListener l){
         Button b = new Button(this); b.setText(label); b.setAllCaps(false);
-        b.setTextSize(15); b.setTextColor(TXT); b.setBackground(round(CARD2, 14));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1);
+        b.setTextSize(14); b.setTextColor(TXT); b.setBackground(round(CARD2, 14));
+        // v2.8: sin altura fija; mínimo 56dp, padding vertical y hasta
+        // 2 líneas para que Alcohol/Enfermo/Mala noche/Comida grasa no
+        // se corten por abajo con fuente escalada.
+        b.setMinHeight(dp(56)); b.setMinimumHeight(dp(56));
+        b.setIncludeFontPadding(true);
+        b.setPadding(dp(4), dp(10), dp(4), dp(10));
+        b.setLineSpacing(dp(2), 1f);
+        b.setMaxLines(2); b.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
         lp.setMargins(dp(3), 0, dp(3), 0); b.setLayoutParams(lp);
         b.setOnClickListener(l); return b;
     }
@@ -1578,8 +1862,8 @@ public class MainActivity extends Activity {
         EditText e = field("Unidades de " + HealthLog.basalName(this),
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         e.setText(fmtNum(HealthLog.basalDose(this)));
-        new android.app.AlertDialog.Builder(this)
-            .setTitle("🌙 Insulina lenta")
+        dialogBuilder()
+            .setTitle("Insulina lenta")
             .setView(e)
             .setPositiveButton("Guardar", (d, w) -> {
                 double u = parseD(e.getText().toString());
@@ -1596,9 +1880,9 @@ public class MainActivity extends Activity {
             amt.setText(String.valueOf(o.optDouble("amount", 0)).replace(".0", ""));
             EditText note = field("Nota", InputType.TYPE_CLASS_TEXT);
             note.setText(o.optString("note", ""));
-            box.addView(tv(HealthLog.describe(this, o), 15, true, 0xFF111111));
+            box.addView(tv(HealthLog.describe(this, o), 15, true, TXT));
             box.addView(amt); box.addView(note);
-            new android.app.AlertDialog.Builder(this)
+            dialogBuilder()
                 .setTitle("Editar registro").setView(box)
                 .setPositiveButton("Guardar", (d, w) -> {
                     HealthLog.editAt(this, idx, parseD(amt.getText().toString()), note.getText().toString());
@@ -1636,6 +1920,13 @@ public class MainActivity extends Activity {
     private Switch switchRow(String label, boolean checked, SwitchAction action){
         Switch sw = new Switch(this);
         sw.setText(label); sw.setTextColor(TXT); sw.setTextSize(15);
+        sw.setThumbTintList(new android.content.res.ColorStateList(
+            new int[][]{{android.R.attr.state_checked}, {}},
+            new int[]{ACCENT, MUTED}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(
+            new int[][]{{android.R.attr.state_checked}, {}},
+            new int[]{Theme.withAlpha(ACCENT, 0x66),
+                      Theme.withAlpha(MUTED, 0x55)}));
         sw.setPadding(0, dp(8), 0, dp(8));
         sw.setChecked(checked);
         sw.setOnCheckedChangeListener((b, on) -> action.run(on));
@@ -1688,7 +1979,7 @@ public class MainActivity extends Activity {
             android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
             boolean exempt = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
             return "Batería: " + (exempt ? "sin restricciones (bien, no se dormirá)"
-                                         : "con restricciones (el fabricante puede dormirla)");
+                                         : "con restricciones (tu móvil");
         } catch (Exception e) { return "Batería: no se pudo comprobar."; }
     }
     private void openBatterySettings(){
@@ -1700,7 +1991,7 @@ public class MainActivity extends Activity {
                 startActivity(i); return;
             }
         } catch (Exception ignored) {}
-        // Ya exenta o el fabricante bloquea el diálogo: ajustes de la app
+        // Ya exenta o tu móvil
         try { startActivity(new Intent("android.settings.APPLICATION_DETAILS_SETTINGS",
                 android.net.Uri.parse("package:" + getPackageName()))); }
         catch (Exception ignored) {}
@@ -1756,7 +2047,7 @@ public class MainActivity extends Activity {
         String warn = Predictor.warning(this, r.value);
         predLine.setText(p15 > 0 ? "En 15 min ≈ " + p15 + " · en 30 min ≈ " + p30
                 + (warn.isEmpty() ? "" : "\n⚠ " + warn) : "");
-        predLine.setTextColor(warn.isEmpty() ? 0xFF9FB3A8 : RangeColors.YELLOW);
+        predLine.setTextColor(warn.isEmpty() ? MUTED : TH.yellow);
         updateIobLine();
         lastGraph = r.graph;
         chart.setData(Predictor.historyPoints(this));
@@ -1781,6 +2072,7 @@ public class MainActivity extends Activity {
             SimpleDateFormat f = new SimpleDateFormat("dd/MM HH:mm", Locale.getDefault());
             for (int i = 0; i < Math.min(a.length(), 30); i++) {
                 JSONObject o = a.getJSONObject(i);
+                if (o.optBoolean("del", false)) continue; // tombstone LibreView
                 StringBuilder s = new StringBuilder(f.format(new Date(o.getLong("t"))));
                 if (!o.optString("carbs").isEmpty()) s.append(" · ").append(o.optString("carbs")).append(" g HC");
                 if (!o.optString("insulin").isEmpty()) s.append(" · ").append(o.optString("insulin")).append(" u");

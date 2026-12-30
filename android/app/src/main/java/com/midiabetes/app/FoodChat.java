@@ -11,12 +11,12 @@ import java.util.*;
 
 /**
  * Chat de comida (v2.3): estimación de hidratos con margen y cálculo de
- * unidades transparente con el ratio/sensibilidad que la persona confirme.
+ * unidades transparente con el ratio/sensibilidad que el usuario confirme.
  * Sin clave de IA no hay reconocimiento real de foto en el móvil:
  * estimación guiada por texto + alimentos frecuentes + lo aprendido de
  * sus correcciones. Con su clave Gemini (guardada cifrada en su móvil),
  * la foto solo se envía cuando él pulsa «Analizar». Nunca registra solo:
- * La persona confirma gramos y unidades. Es una estimación; él decide.
+ * el usuario confirma gramos y unidades. Es una estimación; él decide.
  */
 public class FoodChat {
     public static class Estimate {
@@ -54,7 +54,7 @@ public class FoodChat {
                 Normalizer.Form.NFD).replaceAll("\\p{M}", "");
         return n.replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
     }
-    /** Lo que la persona corrigió antes para este plato (0 si nada). */
+    /** Lo que el usuario corrigió antes para este plato (0 si nada). */
     public static double learnedGrams(Context c, String name){
         String n = norm(name); if (n.isEmpty()) return 0;
         return prefs(c).getFloat("learned:" + n, 0f);
@@ -132,7 +132,7 @@ public class FoodChat {
         } catch (Exception e) { return String.valueOf(Arrays.hashCode(data)); }
     }
     public static String textCacheKey(String text){ return "text:" + norm(text); }
-    /** Estimación guardada para este texto/foto exactos, o null. Si la persona
+    /** Estimación guardada para este texto/foto exactos, o null. Si el usuario
      *  corrigió ese plato, manda su corrección aprendida. */
     public static Estimate cachedEstimate(Context c, String text, Bitmap photo){
         try {
@@ -226,11 +226,11 @@ public class FoodChat {
         }
         return e;
     }
-    // ---------- Ratio / sensibilidad / objetivo confirmados por la persona usuaria ----------
+    // ---------- Ratio / sensibilidad / objetivo confirmados por el usuario ----------
     public static boolean doseConfigured(Context c){
         SharedPreferences pr = HealthLog.profile(c);
         if (pr.getBoolean("doseConfigured", false)) return true;
-        // v2.5: La persona guardó su ratio/sensibilidad en «Mis insulinas» y el
+        // v2.5: el usuario guardó su ratio/sensibilidad en «Mis insulinas» y el
         // chat no hacía caso porque solo miraba este flag. Si esos valores
         // están guardados explícitamente (las claves existen, no son los
         // valores por defecto de fábrica), cuentan como confirmados.
@@ -260,7 +260,7 @@ public class FoodChat {
     public static class Dose {
         public double carbsUnits, correctionUnits, iob, total; public String steps = "";
     }
-    /** Cálculo transparente. Solo si la persona confirmó ratio y sensibilidad. */
+    /** Cálculo transparente. Solo si el usuario confirmó ratio y sensibilidad. */
     public static Dose dose(Context c, double grams, int glucose){
         if (!doseConfigured(c)) return null;
         Dose d = new Dose();
@@ -293,7 +293,7 @@ public class FoodChat {
         return v == Math.round(v) ? String.valueOf(Math.round(v))
             : String.format(Locale.getDefault(), "%.1f", v);
     }
-    // ---------- IA con clave de la propia persona usuaria (Gemini) ----------
+    // ---------- IA con clave del propio el usuario (Gemini) ----------
     public static boolean hasAiKey(Context c){
         String k = new SecureStore(c).get("geminiKey");
         return k != null && !k.trim().isEmpty();
@@ -319,7 +319,7 @@ public class FoodChat {
         String k = new SecureStore(c).get("geminiKey");
         return k == null ? "" : k.trim();
     }
-    /** Analiza foto y/o texto con Gemini. Solo se llama si la persona pulsa analizar. */
+    /** Analiza foto y/o texto con Gemini. Solo se llama si el usuario pulsa analizar. */
     public static Estimate analyzeWithAi(Context c, String text, Bitmap photo) throws Exception {
         return analyzeWithAi(c, text, photo, null);
     }
@@ -566,7 +566,7 @@ public class FoodChat {
             throw new AiHttpException("la IA no devolvi\u00f3 respuesta para esta foto; prueba con otra foto o descr\u00edbela por texto", true);
         return out.toString();
     }
-    /** Error de Google -> mensaje claro, sin JSON técnico para la persona usuaria. */
+    /** Error de Google -> mensaje claro, sin JSON técnico para el usuario. */
     static AiHttpException friendlyError(int code, String resp){
         String msg = "";
         try { msg = new JSONObject(resp).optJSONObject("error") != null

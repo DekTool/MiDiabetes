@@ -93,6 +93,7 @@ public class LibreApi {
         JSONArray data = r.getJSONArray("data");
         if (data.length() == 0) throw new Exception("Tu cuenta LibreLinkUp no sigue a ningún sensor. Invita a esta cuenta desde LibreLink (Compartir / LibreLinkUp) y acepta la invitación.");
         JSONObject first = data.getJSONObject(0);
+        captureDevice(first);
         pid = first.getString("patientId");
         String name = (first.optString("firstName","") + " " + first.optString("lastName","")).trim();
         prefs.edit().putString("patientId", pid)
@@ -100,6 +101,30 @@ public class LibreApi {
         return pid;
     }
 
+    /** patientDevice.dtid dice qué app oficial sube la glucosa:
+     *  40066/40067 LibreLink, 40068 app Libre 3 / app Libre nueva.
+     *  La subida de tratamientos a LibreView usa la identidad
+     *  contraria (ver LibreViewIdentity); un dtid desconocido la
+     *  bloquea, nunca se adivina. */
+    private void captureDevice(JSONObject conn){ captureDevice(conn,null); }
+    private void captureDevice(JSONObject conn, JSONObject graph){
+        try{
+            JSONObject pd=conn.optJSONObject("patientDevice");
+            if((pd==null || !pd.has("dtid")) && graph!=null){
+                // Respaldo (como Sukrara): activeSensors[0].device.dtid.
+                JSONArray as=graph.optJSONArray("activeSensors");
+                if(as!=null && as.length()>0){
+                    JSONObject first=as.optJSONObject(0);
+                    if(first!=null) pd=first.optJSONObject("device");
+                }
+            }
+            if(pd!=null && pd.has("dtid"))
+                prefs.edit().putInt("dtid",pd.optInt("dtid",0)).apply();
+            if(conn.has("targetLow")||conn.has("targetHigh"))
+                prefs.edit().putInt("targetLow",conn.optInt("targetLow",70))
+                    .putInt("targetHigh",conn.optInt("targetHigh",180)).apply();
+        }catch(Exception ignored){}
+    }
     public Reading fetch() throws Exception {
         try { return fetchGraph(); }
         catch (AuthException e) {
@@ -113,6 +138,7 @@ public class LibreApi {
         JSONObject r = request("GET", base() + "/llu/connections/" + patientId() + "/graph", null, true);
         JSONObject data = r.getJSONObject("data");
         JSONObject conn = data.getJSONObject("connection");
+        captureDevice(conn, data);
         String cn = (conn.optString("firstName","") + " " + conn.optString("lastName","")).trim();
         if (!cn.isEmpty()) prefs.edit().putString("patientName", cn).apply();
         JSONObject gm = conn.getJSONObject("glucoseMeasurement");
@@ -146,7 +172,7 @@ public class LibreApi {
         return rd;
     }
     /**
-     * Dosis NFC de plumas compatibles (v1.8): la persona usuaria las registra en
+     * Dosis NFC de plumas inteligentes (v1.8): se registran en
      * LibreLink pasando la pluma por NFC. ¿Llegan a LibreLinkUp? El
      * endpoint /logbook de la API de seguidores devuelve, según la
      * comunidad, eventos de glucosa/alarmas de ~14 días; no consta que
@@ -195,7 +221,7 @@ public class LibreApi {
                     "food", "Food", "grams", "Grams");
             if (rapid > 0) { insulinSeen++;
                 if (!HealthLog.existsSimilar(ctx, "rapid", rapid, t)) {
-                    HealthLog.addAt(ctx, "rapid", rapid, "Pluma NFC (LibreLinkUp)", t, "nfc-logbook");
+                    HealthLog.addAt(ctx, "rapid", rapid, "NovoPen NFC (LibreLinkUp)", t, "nfc-logbook");
                     imported++;
                 } }
             if (basal > 0) { insulinSeen++;

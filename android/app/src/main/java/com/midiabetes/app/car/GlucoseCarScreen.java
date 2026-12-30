@@ -83,7 +83,7 @@ public class GlucoseCarScreen extends Screen {
                 + (com.midiabetes.app.Predictor.predict15(c) > 0
                     ? " · en 15 min ≈ " + com.midiabetes.app.Predictor.predict15(c) : "")
                 + (min > 15 ? " (hace " + min + " min)" : "")
-                + "\nLibreLink sigue siendo tu app principal y la de las alarmas.";
+                + "\nLa app Libre es tu app principal y la de las alarmas.";
         } else {
             msg = "Esperando la primera lectura de LibreLinkUp…";
         }

@@ -38,6 +38,7 @@ public class SecureStore {
             return new String(c.doFinal(Base64.decode(p[1], Base64.NO_WRAP)), "UTF-8");
         } catch (Exception e) { return null; }
     }
+    public void remove(String k) { prefs.edit().remove(k).apply(); }
     public void clear() { prefs.edit().clear().apply(); }
     public boolean hasCredentials() { return get("email") != null && get("password") != null; }
 }

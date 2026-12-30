@@ -2,7 +2,7 @@ package com.midiabetes.app;
 import android.content.*;
 
 /**
- * Colores por zona (v1.6, lógica sensata tras las capturas de la persona usuaria:
+ * Colores por zona (v1.6, lógica sensata tras las capturas de el usuario:
  * 167 en rango salía en rojo por un delta grande; eso ya no pasa).
  *  verde    = dentro de su rango (70-180 por defecto), aunque suba o baje
  *  amarillo = fuera de rango
@@ -12,12 +12,14 @@ import android.content.*;
  * Un cambio grande dentro de rango NO es rojo: es información, no alarma.
  */
 public class RangeColors {
-    public static final int GREEN = 0xFF2ECC71;
-    public static final int YELLOW = 0xFFF5C518;
-    public static final int RED = 0xFFE5484D;
-    public static final int NEUTRAL = 0xFF94A3B8;
-    /** Fondo oscuro verdoso tipo Dulce para widgets/notificación. */
-    public static final int DARK_BG = 0xFF0B1512;
+    // Tonos del tema oscuro (compatibilidad); el tono que se pinta sale
+    // de Theme según claro/oscuro, la lógica de niveles no cambia.
+    public static final int GREEN = Theme.DARK.green;
+    public static final int YELLOW = Theme.DARK.yellow;
+    public static final int RED = Theme.DARK.red;
+    public static final int NEUTRAL = Theme.DARK.neutral;
+    /** Fondo de superficie del tema oscuro (antes verdoso tipo Dulce). */
+    public static final int DARK_BG = Theme.DARK.surface;
 
     private static SharedPreferences p(Context c) {
         return c.getSharedPreferences("state", Context.MODE_PRIVATE);
@@ -55,10 +57,20 @@ public class RangeColors {
         return 0;
     }
     public static int segmentColor(Context c, int v) {
-        return colorForLevel(segmentLevel(c, v));
+        return colorForLevel(c, segmentLevel(c, v));
     }
     public static int color(Context c, int v, int trend, int delta) {
-        return colorForLevel(level(c, v, trend, delta));
+        return colorForLevel(c, level(c, v, trend, delta));
+    }
+    /** Tono del nivel según el tema claro/oscuro elegido (Theme). */
+    public static int colorForLevel(Context c, int level) {
+        Theme.Palette t = Theme.of(c);
+        switch (level) {
+            case 0: return t.green;
+            case 1: return t.yellow;
+            case 2: return t.red;
+            default: return t.neutral;
+        }
     }
     public static int colorForLevel(int level) {
         switch (level) {

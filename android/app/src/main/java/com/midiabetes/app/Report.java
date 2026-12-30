@@ -4,7 +4,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /**
- * Informe para el equipo médico + dashboard de resultados (v2.3: tarjetas,
+ * Informe para la endocrina + dashboard de resultados (v2.3: tarjetas,
  * gráficos TIR/franjas/perfil horario/pasos e imagen compartible).
  * Se calcula en el móvil desde el histórico local (hasta 30 días).
  * Observaciones descriptivas: nunca cambios de dosis.

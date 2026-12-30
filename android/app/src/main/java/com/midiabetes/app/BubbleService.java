@@ -13,7 +13,7 @@ import android.widget.*;
  * Burbuja flotante de glucosa (v2.4).
  *
  * Vía elegida: ventana superpuesta (SYSTEM_ALERT_WINDOW), la más fiable
- * en Android 13 para una burbuja siempre visible sobre otras
+ * en Android 13 / tu móvil.
  * apps. La API de Bubbles de Android está pensada para conversaciones
  * de mensajería y no garantiza una burbuja permanente de glucosa.
  *
@@ -21,7 +21,7 @@ import android.widget.*;
  * un toque abre la app con el resumen, pulsación larga la oculta
  * (y se puede volver a mostrar desde Ajustes). Servicio en primer
  * plano con notificación silenciosa mínima: es lo que evita que
- * el fabricante la duerma; sin él Android para el servicio al salir de la app.
+ * tu móvil.
  *
  * Batería: no hace polling propio. Se actualiza cuando llega una
  * lectura nueva (escucha los cambios de "state" que ya escribe
@@ -69,7 +69,7 @@ public class BubbleService extends Service {
         if (!err.isEmpty()) b.append("\nÚltimo problema: ").append(err);
         return b.toString();
     }
-    /** Intent al ajuste del sistema para dar el permiso (Android 13). */
+    /** Intent al ajuste del sistema para dar el permiso. */
     public static Intent overlaySettingsIntent(Context c){
         Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 android.net.Uri.parse("package:" + c.getPackageName()));
@@ -298,24 +298,27 @@ public class BubbleService extends Service {
         int delta = st.getInt("lastDelta", 0);
         long t = st.getLong("lastTime", 0);
         int level = RangeColors.level(this, v, trend, delta);
-        int color = RangeColors.colorForLevel(level);
+        Theme.Palette th = Theme.of(this);
+        int color = RangeColors.colorForLevel(this, level);
         boolean stale = t > 0 && System.currentTimeMillis() - t > 20 * 60000L;
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.RECTANGLE);
         bg.setCornerRadius(dp(28));
-        // Fondo oscuro con borde del color de zona: se lee sobre cualquier app.
-        bg.setColor(stale ? 0xE6333A44 : 0xE60B1512);
-        bg.setStroke(dp(3), stale ? RangeColors.NEUTRAL : color);
+        // Fondo del tema con borde del color de zona: se lee sobre cualquier app.
+        bg.setColor(Theme.withAlpha(stale ? th.surface2 : th.surface, 0xE6));
+        bg.setStroke(dp(3), stale ? th.neutral : color);
         bubble.setBackground(bg);
         if (v > 0) {
             valueText.setText(v + " " + LibreApi.arrow(trend));
-            valueText.setTextColor(stale ? RangeColors.NEUTRAL : color);
+            valueText.setTextColor(stale ? th.neutral : color);
             subText.setText(stale
                     ? "hace " + ((System.currentTimeMillis() - t) / 60000) + " min"
                     : RangeColors.label(this, v, trend, delta));
-        } else {
+        }
+        subText.setTextColor(th.muted);
+        if (v <= 0) {
             valueText.setText("-- →");
-            valueText.setTextColor(RangeColors.NEUTRAL);
+            valueText.setTextColor(th.neutral);
             subText.setText("sin lectura");
         }
     }

@@ -4,8 +4,9 @@ import java.text.SimpleDateFormat; import java.util.*;
 /** Gráfica por segmentos de color (v1.8): verde en rango, amarillo fuera,
  *  rojo muy al límite, tramo a tramo, con banda y líneas de límite. */
 public class ChartView extends View {
-    private List<long[]> data; private boolean dark; private int rangeHours = 12;
-    public void setDark(boolean d){dark=d;invalidate();}
+    private List<long[]> data; private int rangeHours = 12;
+    /** Compatibilidad: el tema lo decide Theme, no la vista. */
+    public void setDark(boolean d){ invalidate(); }
     public ChartView(Context c){ super(c); }
     public void setData(List<long[]> d){ data=d; invalidate(); }
     public void setRangeHours(int h){ rangeHours=h; invalidate(); }
@@ -14,20 +15,24 @@ public class ChartView extends View {
         float w=getWidth(), h=getHeight(), padL=44f, padR=16f, padT=18f, padB=34f;
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         Context c=getContext();
+        Theme.Palette th=Theme.of(c);
+        // Fondo suave teal de la propuesta, como panel de la gráfica
+        p.setColor(th.accentSoft);
+        cv.drawRoundRect(0,0,w,h,28f,28f,p);
         int lo=RangeColors.low(c), hi=RangeColors.high(c);
         int rlo=RangeColors.redLow(c), rhi=RangeColors.redHigh(c);
         float yHi=mapY(hi,h,padT,padB), yLo=mapY(lo,h,padT,padB);
-        p.setColor(0x2E2ECC71); cv.drawRect(padL,yHi,w-padR,yLo,p);
+        p.setColor(Theme.withAlpha(th.green,0x2E)); cv.drawRect(padL,yHi,w-padR,yLo,p);
         // líneas de límite: rango punteado amarillo, rojo punteado rojo
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2f);
         p.setPathEffect(new DashPathEffect(new float[]{8f,7f},0));
-        p.setColor(0x88F5C518);
+        p.setColor(Theme.withAlpha(th.yellow,0x88));
         cv.drawLine(padL,yHi,w-padR,yHi,p); cv.drawLine(padL,yLo,w-padR,yLo,p);
-        p.setColor(0x88E5484D);
+        p.setColor(Theme.withAlpha(th.red,0x88));
         cv.drawLine(padL,mapY(rhi,h,padT,padB),w-padR,mapY(rhi,h,padT,padB),p);
         cv.drawLine(padL,mapY(rlo,h,padT,padB),w-padR,mapY(rlo,h,padT,padB),p);
         p.setPathEffect(null); p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFF9FB3A8); p.setTextSize(24f); p.setTextAlign(Paint.Align.RIGHT);
+        p.setColor(th.muted); p.setTextSize(24f); p.setTextAlign(Paint.Align.RIGHT);
         cv.drawText(String.valueOf(rhi),padL-6,mapY(rhi,h,padT,padB)+8,p);
         cv.drawText(String.valueOf(hi),padL-6,yHi+8,p);
         cv.drawText(String.valueOf(lo),padL-6,yLo+8,p);
@@ -65,7 +70,7 @@ public class ChartView extends View {
         p.setColor(RangeColors.segmentColor(c,(int)last[1]));
         float lx=padL+(w-padL-padR)*(last[0]-t0)/(float)(t1-t0);
         cv.drawCircle(lx,mapY(last[1],h,padT,padB),8f,p);
-        p.setColor(0xFFFFFFFF); cv.drawCircle(lx,mapY(last[1],h,padT,padB),3.5f,p);
+        p.setColor(th.surface); cv.drawCircle(lx,mapY(last[1],h,padT,padB),3.5f,p);
     }
     private float mapY(long v,float h,float padT,float padB){
         float min=40,max=300; float vv=Math.max(min,Math.min(max,v));

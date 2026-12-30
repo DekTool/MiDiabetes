@@ -2,7 +2,7 @@ package com.midiabetes.app;
 import android.appwidget.*; import android.content.*; import android.os.Bundle;
 import android.widget.RemoteViews;
 
-/** Widget de gráfico estilo Dulce (v1.6): oscuro verdoso, línea de color
+/** Widget de gráfico (v1.6): fondo del tema claro/oscuro, línea de color
  *  de zona sobre la banda, horas en el eje, valor abajo a la izquierda y
  *  antigüedad abajo a la derecha. */
 public class GlucoseGraphWidget extends AppWidgetProvider {
@@ -23,12 +23,17 @@ public class GlucoseGraphWidget extends AppWidgetProvider {
         long t = p.getLong("lastTime",0);
         long min = t > 0 ? (System.currentTimeMillis()-t)/60000 : -1;
         boolean stale = v > 0 && min > 15;
-        int zone = stale ? 0xFF94A3B8 : RangeColors.color(c, v, trend, delta);
+        Theme.Palette th = Theme.of(c);
+        int zone = stale ? th.neutral : RangeColors.color(c, v, trend, delta);
         String value = v > 0 ? v + " " + LibreApi.arrow(trend) : "-- →";
         String age = v <= 0 ? "sin lectura" : GlucoseWidget.ageText(t)
                 + (stale ? "  ⚠ antigua" : "");
         for (int id : ids) {
             RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_graph);
+            rv.setInt(R.id.widget_graph_root, "setBackgroundResource",
+                    th.light ? R.drawable.widget_bg_light : R.drawable.widget_bg);
+            rv.setTextColor(R.id.widget_graph_time, th.muted);
+            rv.setTextColor(R.id.widget_graph_refresh, th.muted);
             rv.setTextViewText(R.id.widget_graph_value, value);
             rv.setTextColor(R.id.widget_graph_value, zone);
             rv.setTextViewText(R.id.widget_graph_time, age);

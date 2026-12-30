@@ -10,7 +10,7 @@ import java.util.*;
  * Sección de mensajes personalizados que aprende de lo que ya hay en el
  * móvil: tus correcciones de platos, comidas e insulina registradas,
  * pasos/actividad y tus patrones de glucosa. Anima y aconseja SOLO de
- * diabetes, sin cambiar dosis ni ratio y sin sustituir a tu equipo médico.
+ * diabetes, sin cambiar dosis ni ratio y sin sustituir a tu endocrina.
  *
  * Modo local (sin clave): mensajes y respuestas por reglas, todo en el
  * móvil. Con tu clave Gemini: respuestas conversacionales usando un
@@ -51,7 +51,7 @@ public class Assistant {
                 int p30 = Predictor.predict30(c);
                 out.add("🟢 " + v + " " + arrow + ", en rango. "
                         + (p30 > 0 ? "En 30 min apunto a ≈" + p30 + ". " : "")
-                        + "Así se hace.");
+                        + "Así se hace, el usuario.");
             }
             String warn = Predictor.warning(c, v);
             if (!warn.isEmpty() && v >= lo && v <= hi)
@@ -62,12 +62,10 @@ public class Assistant {
         }
 
         // 2) Basal de hoy (solo recordar registrarla, nunca cambiarla)
-        if (!basalLoggedToday(c) && hour >= basalHour(c) + 1 && hour < 22) {
-            float bd = HealthLog.basalDose(c);
+        if (!basalLoggedToday(c) && hour >= basalHour(c) + 1 && hour < 22)
             out.add("🌙 No veo tu " + HealthLog.basalName(c) + " registrada hoy (habitual "
-                    + HealthLog.basalTime(c) + (bd > 0 ? ", " + fmt(bd) + " u" : "") + "). "
+                    + HealthLog.basalTime(c) + ", " + fmt(HealthLog.basalDose(c)) + " u). "
                     + "Si ya te la pusiste, regístrala con un toque y el informe queda completo.");
-        }
 
         // 3) Actividad de hoy frente a tu media
         long steps = Steps.todayCached(c), avg = Steps.avgDaily(c, 14);
@@ -154,7 +152,7 @@ public class Assistant {
             return "Si estás bajo (" + (glucoseFresh(c) ? "ahora " + v + " mg/dL" : "sin lectura reciente")
                 + "), sigue tu plan de hipo: hidratos rápidos, espera y vuelve a medir como te enseñaron. "
                 + "Tu franja con más bajos: " + orNone(Predictor.stats(c).lowBlock)
-                + ". Si se repiten, llévalo apuntado a tu equipo médico; yo no cambio dosis.";
+                + ". Si se repiten, llévalo apuntado a tu endocrina; yo no cambio dosis.";
         if (n.contains("alto") || n.contains("hiper") || n.contains("subida") || n.contains("sube"))
             return "Estás en " + (glucoseFresh(c) ? v + " mg/dL" : "—")
                 + " con " + fmt(HealthLog.iob(c)) + " u de " + HealthLog.rapidName(c)
@@ -169,7 +167,7 @@ public class Assistant {
                 + ". El ejercicio puede bajar la glucosa durante y horas después: "
                 + "lleva hidratos rápidos y registra la sesión para que la predicción lo tenga en cuenta.";
         if (n.contains("noche") || n.contains("dormir") || n.contains("madrugada"))
-            return Predictor.outlook(c)[1] + ". LibreLink sigue siendo tu alarma nocturna; "
+            return Predictor.outlook(c)[1] + ". La app Libre sigue siendo tu alarma nocturna; "
                 + "si las noches se repiten altas o bajas, coméntalo en consulta con el informe.";
         if (n.contains("comer") || n.contains("comida") || n.contains("hidratos") || n.contains("plato"))
             return "Usa el chat de comida de la pestaña Registro: foto o texto, te estimo los hidratos "
@@ -177,7 +175,7 @@ public class Assistant {
                 + "Tus platos corregidos ya los reconozco al instante.";
         if (n.contains("ratio") || n.contains("dosis") || n.contains("unidades")
                 || n.contains("correccion") || n.contains("sensibilidad"))
-            return "Eso no lo cambio yo: tu ratio y tu factor de corrección los marca tu equipo médico. "
+            return "Eso no lo cambio yo: tu ratio y tu factor de corrección los marca tu endocrina. "
                 + (FoodChat.doseConfigured(c)
                     ? "Los tienes confirmados en Ajustes y el chat de comida los usa tal cual."
                     : "Aún no los has confirmado en Ajustes → Chat de comida; si no los sabes, pregúntaselos a ella.");
@@ -227,14 +225,14 @@ public class Assistant {
         return b.toString();
     }
 
-    /** Pregunta conversacional con la clave Gemini de la persona usuaria. */
+    /** Pregunta conversacional con la clave Gemini de el usuario. */
     public static String askWithAi(Context c, String question, FoodChat.Progress progress)
             throws Exception {
-        String prompt = "Eres el asistente personal de diabetes de la persona usuaria (diabetes tipo 1, "
+        String prompt = "Eres el asistente personal de diabetes de el usuario (diabetes tipo 1, "
             + "sensor Libre 2, insulina rápida " + HealthLog.rapidName(c) + " y lenta "
             + HealthLog.basalName(c) + "). Responde en español, breve y cercano, SOLO sobre "
             + "diabetes y su contexto. Nunca cambies ni recomiendes dosis, ratio ni factor de "
-            + "corrección: eso lo decide su equipo médico; si pregunta por dosis, recuérdale su "
+            + "corrección: eso lo decide su endocrina; si pregunta por dosis, recuérdale su "
             + "cálculo confirmado en la app y que la decisión es suya. No sustituyes a su "
             + "equipo médico ni a las alarmas de LibreLink.\n\nSu contexto ahora:\n"
             + contextSummary(c) + "\n\nSu pregunta: " + question;
@@ -248,7 +246,7 @@ public class Assistant {
         b.append(contextSummary(c));
         if (mealLine != null && !mealLine.trim().isEmpty())
             b.append("\n\nComida: ").append(mealLine.trim());
-        b.append("\n\n(LibreLink sigue siendo mi app principal; esto es solo contexto.)");
+        b.append("\n\n(La app Libre es mi app principal; esto es solo contexto.)");
         return b.toString();
     }
     public static void share(Context c, String mealLine){

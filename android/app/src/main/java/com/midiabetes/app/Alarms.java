@@ -7,10 +7,12 @@ import androidx.core.app.NotificationCompat;
 import java.util.*;
 
 /**
- * Alarmas predictivas (v1.7): segunda red aparte de LibreLink.
- * Avisa ANTES de salir de rango según la predicción a 15-20 min, y si se
- * pierde la señal. No sustituye las alarmas oficiales de LibreLink ni
- * recomienda dosis. Se comprueba en cada refresco (5 min por defecto).
+ * Alarmas predictivas (v1.7; v2.6 una vez por episodio): segunda red
+ * aparte de LibreLink. Avisa ANTES de salir de rango según la predicción
+ * y si se pierde la señal, una sola vez por episodio con margen en el
+ * límite (AlarmLogic): silencio después salvo salto de nivel o cambio
+ * grande, y rearme solo tras volver claramente a rango. No sustituye
+ * las alarmas oficiales de LibreLink ni recomienda dosis.
  */
 public class Alarms {
     private static final int ID = 77;
@@ -18,7 +20,7 @@ public class Alarms {
         return c.getSharedPreferences("alarms", Context.MODE_PRIVATE);
     }
     public static boolean enabled(Context c){ return p(c).getBoolean("enabled",true); }
-    public static void setEnabled(Context c,boolean on){ p(c).edit().putBoolean("enabled",on).apply(); if(!on) cancel(c); }
+    public static void setEnabled(Context c,boolean on){ p(c).edit().putBoolean("enabled",on).apply(); if(!on){ cancel(c); saveState(c,new AlarmLogic.State()); } }
     public static boolean sound(Context c){ return p(c).getBoolean("sound",true); }
     public static boolean vibrate(Context c){ return p(c).getBoolean("vibrate",true); }
     public static boolean quiet(Context c){ return p(c).getBoolean("quiet",false); }
@@ -35,10 +37,27 @@ public class Alarms {
     public static void snooze(Context c,int minutes){
         p(c).edit().putLong("snoozeUntil",System.currentTimeMillis()+minutes*60000L).apply();
         cancel(c);
+        saveState(c,new AlarmLogic.State()); // tras posponer, un aviso nuevo si sigue fuera
     }
     public static void cancel(Context c){
         NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
         if(nm!=null) nm.cancel(ID);
+    }
+    private static AlarmLogic.State loadState(Context c){
+        AlarmLogic.State st=new AlarmLogic.State();
+        st.type=p(c).getString("epType",""); st.level=p(c).getInt("epLevel",0);
+        st.extremePred=p(c).getInt("epExtremePred",0);
+        st.extremeValue=p(c).getInt("epExtremeValue",0);
+        st.alerted=p(c).getBoolean("epAlerted",false);
+        st.startT=p(c).getLong("epStartT",0);
+        return st;
+    }
+    private static void saveState(Context c,AlarmLogic.State st){
+        p(c).edit().putString("epType",st.type).putInt("epLevel",st.level)
+            .putInt("epExtremePred",st.extremePred)
+            .putInt("epExtremeValue",st.extremeValue)
+            .putBoolean("epAlerted",st.alerted).putLong("epStartT",st.startT)
+            .remove("lastType").remove("lastAlarmT").apply();
     }
     private static boolean inQuiet(Context c){
         if(!quiet(c)) return false;
@@ -101,13 +120,17 @@ public class Alarms {
             title="🟡 "+v+" "+LibreApi.arrow(trend)+" · subiendo";
             text="En "+horizon+" min ≈ "+pred+" mg/dL (límite "+hi+").";
         }
-        if(type==null){ cancel(c); p(c).edit().remove("lastType").apply(); return; }
-        if(inQuiet(c)&&!urgent) return; // silencio nocturno: solo urgentes
-        // No repetir el mismo aviso cada 5 min: enfriamiento 30 min por tipo
-        String last=p(c).getString("lastType","");
-        long lastT=p(c).getLong("lastAlarmT",0);
-        if(type.equals(last)&&now-lastT<30*60000L&&!urgent) return;
-        p(c).edit().putString("lastType",type).putLong("lastAlarmT",now).apply();
+        int candLevel = urgent?2:1;
+        AlarmLogic.State ep=loadState(c);
+        boolean canAlert = !(inQuiet(c)&&!urgent);
+        int decision=AlarmLogic.decide(ep,type,candLevel,v,pred,lo,hi,canAlert,now);
+        saveState(c,ep);
+        if(decision==AlarmLogic.CLEAR){ cancel(c); return; }
+        if(decision==AlarmLogic.NONE||type==null) return;
+        // SILENT: actualizar la notificación en sitio sin sonar (solo si
+        // el episodio ya avisó); ALERT: aviso nuevo con sonido/vibración.
+        boolean alert = decision==AlarmLogic.ALERT;
+        if(!alert && !ep.alerted) return;
         NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
         if(nm==null) return;
         ensureChannel(c,nm);
@@ -127,16 +150,17 @@ public class Alarms {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(!alert)
             .setAutoCancel(true).setContentIntent(open)
             .addAction(android.R.drawable.ic_lock_idle_alarm,"Posponer 30 min",snooze);
-        if(sound(c)) b.setDefaults(NotificationCompat.DEFAULT_SOUND);
-        if(vibrate(c)) b.setVibrate(new long[]{0,300,150,300});
+        if(alert&&sound(c)) b.setDefaults(NotificationCompat.DEFAULT_SOUND);
+        if(alert&&vibrate(c)) b.setVibrate(new long[]{0,300,150,300});
         try{ nm.notify(ID,b.build()); }catch(Exception ignored){}
-        CarMessaging.onAlarm(c,title,text);
+        if(alert) CarMessaging.onAlarm(c,title,text);
     }
     /** Aviso de prueba para comprobar sonido/vibración. */
     public static void test(Context c){
-        p(c).edit().remove("lastType").putLong("lastAlarmT",0).remove("snoozeUntil").apply();
+        p(c).edit().remove("snoozeUntil").apply();
         NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
         if(nm==null||!GlucoseNotification.hasPermission(c)) return;
         ensureChannel(c,nm);

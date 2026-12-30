@@ -19,7 +19,7 @@ import java.util.*;
  * y acción de marcar como leído (más CarExtender con la conversación).
  *
  * Frecuencia prudente: cambio de zona (verde/amarillo/rojo), alarma
- * predictiva, o cada X minutos si la persona usuaria lo configura (15 por defecto,
+ * predictiva, o cada X minutos si el usuario lo configura (15 por defecto,
  * 0 = solo zona/alarma). Sin MediaSession en este modo: nada roba el
  * audio. Pantalla permanente en el coche sin quitar la música solo sería
  * posible con una app de plantilla instalada desde Play (internal

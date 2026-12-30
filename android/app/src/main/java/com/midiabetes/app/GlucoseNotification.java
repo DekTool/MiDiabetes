@@ -10,7 +10,7 @@ import java.util.*;
 
 /**
  * Notificación normal y discreta con la glucosa (v1.4).
- * la persona usuaria no quería reproductor multimedia en el móvil: sin estilo media y
+ * el usuario no quería reproductor multimedia en el móvil: sin estilo media y
  * sin MediaSession en el teléfono (la sesión queda solo para Android Auto).
  * El color por rango va en la vista personalizada RemoteViews (fondo
  * verde/amarillo/rojo y número grande), porque el fondo "colorized" de una
@@ -18,7 +18,7 @@ import java.util.*;
  * estado es el icono pequeño con los dígitos sólidos.
  * Canal nuevo glucosa_v4, importancia DEFAULT silenciosa: con importancia
  * baja muchos móviles minimizan la notificación y no muestran el icono.
- * Las alarmas siguen siendo las de LibreLink; esto es solo visual.
+ * Las alarmas siguen siendo las de la app Libre; esto es solo visual.
  */
 public class GlucoseNotification {
     private static final String CHANNEL = "glucosa_v4";
@@ -116,7 +116,7 @@ public class GlucoseNotification {
             NotificationChannel ch = new NotificationChannel(CHANNEL,
                     "Glucosa en bloqueo y barra de estado",
                     NotificationManager.IMPORTANCE_DEFAULT);
-            ch.setDescription("Tu nivel de glucosa siempre visible, con color por rango y sin sonido. Las alarmas son las de LibreLink.");
+            ch.setDescription("Tu nivel de glucosa siempre visible, con color por rango y sin sonido. Las alarmas son las de tu app Libre.");
             ch.setSound(null, null);
             ch.enableVibration(false);
             ch.setShowBadge(false);
@@ -157,7 +157,8 @@ public class GlucoseNotification {
                                       String testLabel, boolean ongoing) {
         boolean isTest = testLabel != null;
         int level = RangeColors.level(c, v, trend, delta, !isTest);
-        int color = RangeColors.colorForLevel(level);
+        Theme.Palette th = Theme.of(c);
+        int color = RangeColors.colorForLevel(c, level);
         String hora = t > 0 ? new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(t)) : "--:--";
         long min = t > 0 ? (System.currentTimeMillis() - t) / 60000 : 0;
         int p15 = isTest ? 0 : Predictor.predict15(c);
@@ -174,17 +175,17 @@ public class GlucoseNotification {
                 : "Mi Diabetes";
 
         RemoteViews small = new RemoteViews(c.getPackageName(), R.layout.notif_glucose);
-        small.setInt(R.id.notif_root, "setBackgroundColor", RangeColors.DARK_BG);
+        small.setInt(R.id.notif_root, "setBackgroundColor", th.surface);
         small.setTextViewText(R.id.notif_value, v > 0 ? v + " " + LibreApi.arrow(trend) : "--");
         small.setTextColor(R.id.notif_value, color);
         small.setTextViewText(R.id.notif_detail, "mg/dL · " + detail);
-        small.setTextColor(R.id.notif_detail, 0xFFD7E4DC);
+        small.setTextColor(R.id.notif_detail, th.muted);
         RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.notif_glucose_big);
-        big.setInt(R.id.notif_root_big, "setBackgroundColor", RangeColors.DARK_BG);
+        big.setInt(R.id.notif_root_big, "setBackgroundColor", th.surface);
         big.setTextViewText(R.id.notif_value_big, v > 0 ? v + " " + LibreApi.arrow(trend) + " mg/dL" : "-- mg/dL");
         big.setTextColor(R.id.notif_value_big, color);
         big.setTextViewText(R.id.notif_detail_big, detail);
-        big.setTextColor(R.id.notif_detail_big, 0xFFD7E4DC);
+        big.setTextColor(R.id.notif_detail_big, th.muted);
 
         PendingIntent openPi = PendingIntent.getActivity(c, 21,
                 new Intent(c, MainActivity.class),
@@ -194,7 +195,7 @@ public class GlucoseNotification {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         // Chip Android 16 (Live Updates): Android solo promueve notificaciones
-        // de plantilla estándar, SIN RemoteViews personalizadas. Si la persona usuaria activa
+        // de plantilla estándar, SIN RemoteViews personalizadas. Si el usuario activa
         // el chip y el móvil es Android 16+, se usa esta variante; el color por
         // rango queda en el acento y la carátula. En el resto, vista de color.
         boolean chip = ongoing && chipEnabled(c) && Build.VERSION.SDK_INT >= 36;

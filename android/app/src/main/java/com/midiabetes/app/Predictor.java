@@ -11,7 +11,7 @@ import java.util.*;
  * (mg/dL por minuto, regresión sobre los últimos ~20 min) y se predice la
  * glucosa a 15 y 30 min. Cada predicción se guarda y, cuando llega la
  * lectura real, se compara: con ese error la app ajusta un factor de
- * calibración personal (si la persona usuaria suele subir menos de lo previsto, las
+ * calibración personal (si el usuario suele subir menos de lo previsto, las
  * siguientes predicciones se suavizan solas) y calcula su precisión.
  *
  * Es una ayuda visual, no una recomendación médica ni de dosis.

@@ -18,7 +18,7 @@
   <a href="https://github.com/DekTool/MiDiabetes/releases/download/v2.5/mi-diabetes-v2.5.apk"><img alt="Descargar APK Android" src="https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white"></a>
   <a href="https://github.com/DekTool/MiDiabetes/releases/download/v2.5/MiDiabetes.exe"><img alt="Descargar EXE Windows" src="https://img.shields.io/badge/Windows-EXE-0078D6?logo=windows&logoColor=white"></a>
   <img alt="macOS" src="https://img.shields.io/badge/macOS-menu%20bar-000000?logo=apple&logoColor=white">
-  <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-2.5-0e7490">
+  <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-2.8-0e7490">
   <img alt="Uso personal" src="https://img.shields.io/badge/uso-personal-6b7280">
 </p>
 
@@ -46,7 +46,7 @@ que deben: 🟢 en rango, 🟡 fuera de rango, 🔴 muy baja o muy alta o en ca�
 rápida hacia el límite.
 
 > [!IMPORTANT]
-> Es una app **no oficial** y **complementaria**. **LibreLink sigue siendo tu
+> Es una app **no oficial** y **complementaria**. **Tu app oficial (LibreLink o la app Libre) sigue siendo tu
 > app principal**, con sus alarmas y el envío de datos a tu equipo médico.
 > Mi Diabetes no la sustituye: nunca la desinstales por usar esta.
 
@@ -54,16 +54,35 @@ Cada persona entra con **su propia cuenta seguidora de LibreLinkUp**. Las
 credenciales se guardan cifradas solo en tu dispositivo; este repositorio no
 contiene ninguna credencial, clave ni dato de glucosa real.
 
+## Novedades en la v2.8
+
+- Widget principal con gráfica de 3 horas y acceso directo al chat de comidas.
+- Bolos rápidos compactos con cantidades reales de comida y ajuste −/+.
+- Alerta predictiva una sola vez por episodio, con margen en el límite.
+- Sincronización opcional de bolos a LibreView como segundo dispositivo,
+  apagada por defecto y con prueba guiada.
+- Diseño profesional corporativo con tema claro/oscuro conmutable.
+- Actividad de Health Connect corregida (pasos, distancia y ejercicio) y
+  botones sin letra recortada con fuentes grandes.
+
 ## Funciones
 
 ### 📱 Android
 
 <img width="576" height="1280" alt="telegram-cloud-photo-size-4-5847979659117662304-y" src="https://github.com/user-attachments/assets/28fa1460-75c6-4ccc-bbd7-adf3a9905bee" />
 
-- **Widgets** de glucosa y de gráfico, **pantalla de bloqueo** y **barra de
-  estado** con colores por rango.
+- **Widget principal con gráfica de 3 horas**, banda 70–180, % en rango,
+  media, insulina rápida activa y botón directo al **chat de comidas**;
+  **pantalla de bloqueo** y **barra de estado** con colores por rango.
+- **Diseño profesional claro/oscuro** con botón para cambiar de tema en
+  app y widgets: el color solo significa rango.
 - **Predicción** a corto plazo que se automejora con tus datos y **alarmas
-  predictivas** como segunda red (sin repetir el mismo aviso).
+  predictivas** como segunda red: **una vez por episodio**, con margen en
+  el límite para no repetir por oscilaciones.
+- **Sincronizar bolos a LibreView** (opcional, apagado por defecto): lo
+  que registres a mano puede subir como segundo dispositivo para que tu
+  equipo médico lo vea junto a la glucosa de tu app oficial, con prueba
+  guiada (nota primero, un bolo después) y sin duplicar dosis de la pluma.
 - **Insulina e hidratos activos** según el perfil que tú configures (nombre,
   duración y pico de tus insulinas).
 - **Asistente personal en Inicio** que aprende de tus datos (correcciones,
@@ -76,10 +95,10 @@ contiene ninguna credencial, clave ni dato de glucosa real.
   sigue funcionando igual.
 - **Burbuja flotante de glucosa** opcional sobre otras apps (permiso
   «Mostrar sobre otras apps»), para verla sin abrir nada.
-- **Registro en segundos** en una única pestaña **Registro** (chat de
-  comidas, registro manual e historial juntos) y **widget de registro
-  rápido** con botones y cantidades editables: basal, rápida, hidratos,
-  ejercicio y contexto.
+- **Bolos rápidos compactos** (rápida 2·4·6·8·12·16 e hidratos
+  15·30·45·60·75·90, con −/+ y cantidades editables) en app y widget,
+  y **registro en segundos** en una única pestaña **Registro** (chat de
+  comidas, registro manual e historial juntos).
 - **Chat de comidas**: estima los hidratos por foto o texto con un margen que
   tú confirmas o corriges, y muestra el cálculo de unidades paso a paso
   (comida + corrección − insulina rápida activa) con el ratio y la

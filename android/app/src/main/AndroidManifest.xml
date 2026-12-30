@@ -9,7 +9,7 @@
          anteriores este permiso no existe y se ignora. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
     <!-- Actividad de Google Fit vía Health Connect (solo lectura, v2.4:
-         un permiso por tipo; puedes conceder unos sí y otros no) -->
+         un permiso por tipo; el usuario puede conceder unos sí y otros no) -->
     <uses-permission android:name="android.permission.health.READ_STEPS"/>
     <uses-permission android:name="android.permission.health.READ_DISTANCE"/>
     <uses-permission android:name="android.permission.health.READ_EXERCISE"/>
@@ -17,7 +17,7 @@
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED"/>
     <uses-permission android:name="android.permission.health.READ_SPEED"/>
     <!-- Burbuja flotante de glucosa (v2.4): ventana sobre otras apps +
-         servicio en primer plano silencioso para que el fabricante no la duerma -->
+         servicio en primer plano silencioso para que el móvil no la duerma -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
@@ -27,7 +27,7 @@
         <!-- Health Connect en Android 13 (app instalada) -->
         <package android:name="com.google.android.apps.healthdata"/>
     </queries>
-    <application android:label="Mi Diabetes" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:icon="@drawable/ic_launcher">
+    <application android:label="Mi Diabetes" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher">
         <meta-data android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc"/>
         <activity android:name=".MainActivity" android:exported="true">
@@ -63,7 +63,7 @@
             <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true"/>
             <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="false"/>
         </service>
-        <receiver android:name=".QuickLogWidget" android:exported="true" android:label="Registro rápido">
+        <receiver android:name=".QuickLogWidget" android:exported="true" android:label="Bolos rápidos">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_info"/>
         </receiver>

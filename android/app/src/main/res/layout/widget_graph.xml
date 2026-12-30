@@ -17,9 +17,9 @@
             android:textSize="30sp" android:textStyle="bold" android:textColor="#2ECC71"/>
         <TextView android:id="@+id/widget_graph_time" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:text="hace 0 min"
-            android:textSize="13sp" android:textColor="#9FB3A8"/>
+            android:textSize="13sp" android:textColor="#94A3B8"/>
         <TextView android:id="@+id/widget_graph_refresh" android:layout_width="34dp"
             android:layout_height="34dp" android:gravity="center" android:text="⟳"
-            android:textSize="20sp" android:textStyle="bold" android:textColor="#9FB3A8"/>
+            android:textSize="20sp" android:textStyle="bold" android:textColor="#94A3B8"/>
     </LinearLayout>
 </LinearLayout>

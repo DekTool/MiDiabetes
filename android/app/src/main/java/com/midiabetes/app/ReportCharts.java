@@ -4,10 +4,15 @@ import android.graphics.*;
 import android.view.View;
 import java.util.*;
 
-/** Gráficos del informe para el equipo médico (v2.3), dibujados en el móvil. */
+/** Gráficos del informe para la endocrina (v2.3), dibujados en el móvil. */
 public class ReportCharts {
-    static final int GREEN = 0xFF4ADE80, YELLOW = 0xFFFBBF24, RED = 0xFFF87171,
-                     MUTED = 0xFF94A3B8, TXT = 0xFFF1F5F9, TRACK = 0xFF334155;
+    // Colores del tema claro/oscuro (Theme), leídos en cada onDraw.
+    private static int green(Context c){ return Theme.of(c).green; }
+    private static int yellow(Context c){ return Theme.of(c).yellow; }
+    private static int red(Context c){ return Theme.of(c).red; }
+    private static int muted(Context c){ return Theme.of(c).muted; }
+    private static int txt(Context c){ return Theme.of(c).ink; }
+    private static int track(Context c){ return Theme.of(c).surface2; }
 
     /** Barra segmentada de tiempo en rango: muy bajo/bajo/en rango/alto/muy alto. */
     public static class TirBar extends View {
@@ -25,7 +30,8 @@ public class ReportCharts {
             float w = getWidth(), h = getHeight();
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             int[] vals = {veryLow, low, inRange, high, veryHigh};
-            int[] cols = {RED, YELLOW, GREEN, YELLOW, RED};
+            Context c = getContext();
+            int[] cols = {red(c), yellow(c), green(c), yellow(c), red(c)};
             String[] labs = {"muy bajo", "bajo", "en rango", "alto", "muy alto"};
             float x = 0;
             for (int i = 0; i < vals.length; i++) {
@@ -34,7 +40,7 @@ public class ReportCharts {
                 p.setColor(cols[i]);
                 cv.drawRect(x, 0, Math.min(w, x + segW), h * 0.55f, p);
                 if (segW > 70) {
-                    p.setColor(0xFF0F172A); p.setTextSize(30f); p.setFakeBoldText(true);
+                    p.setColor(Theme.of(c).surface); p.setTextSize(30f); p.setFakeBoldText(true);
                     p.setTextAlign(Paint.Align.CENTER);
                     cv.drawText(vals[i] + "%", x + segW / 2, h * 0.40f, p);
                     p.setFakeBoldText(false);
@@ -49,7 +55,7 @@ public class ReportCharts {
                 float tw = p.measureText(t) + 34;
                 if (lx + tw > w) break;
                 p.setColor(cols[i]); cv.drawCircle(lx + 8, h * 0.82f - 8, 8, p);
-                p.setColor(MUTED); cv.drawText(t, lx + 24, h * 0.82f, p);
+                p.setColor(muted(c)); cv.drawText(t, lx + 24, h * 0.82f, p);
                 lx += tw + 10;
             }
         }
@@ -72,27 +78,28 @@ public class ReportCharts {
         }
         @Override protected void onDraw(Canvas cv){
             float w = getWidth(), density = getResources().getDisplayMetrics().density;
+            Context c = getContext();
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             float rowH = 34 * density, labelW = 150 * density, valW = 64 * density;
             for (int i = 0; i < labels.length; i++) {
                 float y = i * rowH;
-                p.setColor(TXT); p.setTextSize(13 * density); p.setTextAlign(Paint.Align.LEFT);
+                p.setColor(txt(c)); p.setTextSize(13 * density); p.setTextAlign(Paint.Align.LEFT);
                 cv.drawText(labels[i], 0, y + rowH * 0.68f, p);
                 float barX = labelW, barW = w - labelW - valW;
-                p.setColor(TRACK);
+                p.setColor(track(c));
                 cv.drawRoundRect(barX, y + rowH * 0.22f, barX + barW, y + rowH * 0.72f,
                         8 * density, 8 * density, p);
                 int v = i < values.length ? values[i] : -1;
                 if (v >= 0) {
-                    p.setColor(v >= 70 ? GREEN : v >= 50 ? YELLOW : RED);
+                    p.setColor(v >= 70 ? green(c) : v >= 50 ? yellow(c) : red(c));
                     float fw = barW * Math.min(1f, v / (float) max);
                     if (fw > 0) cv.drawRoundRect(barX, y + rowH * 0.22f, barX + fw,
                             y + rowH * 0.72f, 8 * density, 8 * density, p);
-                    p.setColor(TXT); p.setFakeBoldText(true);
+                    p.setColor(txt(c)); p.setFakeBoldText(true);
                     cv.drawText(v + "%", barX + barW + 8 * density, y + rowH * 0.68f, p);
                     p.setFakeBoldText(false);
                 } else {
-                    p.setColor(MUTED);
+                    p.setColor(muted(c));
                     cv.drawText("—", barX + barW + 8 * density, y + rowH * 0.68f, p);
                 }
             }
@@ -111,9 +118,9 @@ public class ReportCharts {
             Context c = getContext();
             int lo = RangeColors.low(c), hi = RangeColors.high(c);
             // banda en rango
-            p.setColor(0x2E2ECC71);
+            p.setColor(Theme.withAlpha(green(c), 0x2E));
             cv.drawRect(padL, mapY(hi, h, padT, padB), w - padR, mapY(lo, h, padT, padB), p);
-            p.setColor(MUTED); p.setTextSize(11 * density); p.setTextAlign(Paint.Align.RIGHT);
+            p.setColor(muted(c)); p.setTextSize(11 * density); p.setTextAlign(Paint.Align.RIGHT);
             cv.drawText(String.valueOf(hi), padL - 6, mapY(hi, h, padT, padB) + 12, p);
             cv.drawText(String.valueOf(lo), padL - 6, mapY(lo, h, padT, padB) + 12, p);
             p.setTextAlign(Paint.Align.CENTER);
@@ -124,7 +131,7 @@ public class ReportCharts {
             boolean any = false;
             for (int v : mean) if (v > 0) any = true;
             if (!any) {
-                p.setColor(MUTED); p.setTextSize(13 * density);
+                p.setColor(muted(c)); p.setTextSize(13 * density);
                 cv.drawText("Sin datos todavía", w / 2, h / 2, p); return;
             }
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3.5f * density);
@@ -170,6 +177,7 @@ public class ReportCharts {
         }
         @Override protected void onDraw(Canvas cv){
             float w = getWidth(), h = getHeight(), density = getResources().getDisplayMetrics().density;
+            Context c = getContext();
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             long max = 1;
             for (long v : values) max = Math.max(max, v);
@@ -181,11 +189,12 @@ public class ReportCharts {
                 long v = values[i];
                 if (v >= 0) {
                     float bh = (h - padT - padB) * v / (float) max;
-                    p.setColor(i == values.length - 1 ? 0xFF38BDF8 : 0xFF2E7D5B);
+                    p.setColor(i == values.length - 1 ? Theme.of(c).accent
+                            : Theme.withAlpha(Theme.of(c).accent, 0x99));
                     cv.drawRoundRect(x, h - padB - bh, x + barW, h - padB,
                             4 * density, 4 * density, p);
                     if (v == max && v > 0) {
-                        p.setColor(TXT); p.setTextSize(10 * density);
+                        p.setColor(txt(c)); p.setTextSize(10 * density);
                         p.setTextAlign(Paint.Align.CENTER);
                         String txt = scale == 1f ? Steps.fmt(v)
                                 : String.format(java.util.Locale.getDefault(),
@@ -194,7 +203,7 @@ public class ReportCharts {
                     }
                 }
                 if (i < labels.length && (i % 2 == 0 || i == values.length - 1)) {
-                    p.setColor(MUTED); p.setTextSize(10 * density);
+                    p.setColor(muted(c)); p.setTextSize(10 * density);
                     p.setTextAlign(Paint.Align.CENTER);
                     cv.drawText(labels[i], x + barW / 2, h - 6 * density, p);
                 }

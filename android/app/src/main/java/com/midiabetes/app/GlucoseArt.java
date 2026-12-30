@@ -20,7 +20,7 @@ public class GlucoseArt {
      */
     public static Bitmap statusIcon(int v) {
         // v1.3: dígitos sólidos ocupando todo el icono (antes placa con el
-        // número recortado: se veía chiquitito, como dijo la persona usuaria). Android
+        // número recortado: se veía chiquitito, como dijo el usuario). Android
         // pinta el icono de la barra solo con el canal alfa y lo tiñe: en la
         // barra se ve blanco sobre el fondo del sistema y en la cortina se
         // tiñe con el color del rango (setColor). El tamaño físico lo fija
@@ -39,7 +39,7 @@ public class GlucoseArt {
     public static Bitmap cover(Context c, int v, int trend, int delta, int size) {
         Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bmp);
-        cv.drawColor(RangeColors.DARK_BG);
+        cv.drawColor(Theme.of(c).surface);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(RangeColors.color(c, v, trend, delta));
         String s = v > 0 ? v + " " + LibreApi.arrow(trend) : "--";
@@ -52,28 +52,40 @@ public class GlucoseArt {
         return bmp;
     }
 
-    /** Gráfico 12 h estilo Dulce: fondo oscuro verdoso, banda de rango,
+    /** Gráfico 12 h: fondo suave teal del tema, banda de rango,
      *  líneas de límite punteadas, horas en el eje y línea de color de zona. */
     public static Bitmap chartBitmap(Context c, int w, int h) {
+        return chartBitmapHours(c, w, h, 12);
+    }
+    /** Gráfica de N horas (v2.6: 3 h en el widget principal). */
+    public static Bitmap chartBitmapHours(Context c, int w, int h, int hours) {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bmp);
-        cv.drawColor(RangeColors.DARK_BG);
+        Theme.Palette th = Theme.of(c);
+        cv.drawColor(th.accentSoft);
         SharedPreferences prefs = c.getSharedPreferences("state", Context.MODE_PRIVATE);
         List<long[]> data = Predictor.graphPoints(c);
+        if (hours <= 3) { // histórico local: más puntos en 3 h que el gráfico 12 h
+            List<long[]> hist = Predictor.historyPoints(c);
+            long cutoff = System.currentTimeMillis() - hours * 3600_000L;
+            int inWin = 0;
+            for (long[] pt : hist) if (pt[0] >= cutoff) inWin++;
+            if (inWin >= 2) data = hist;
+        }
         float padL = 18f, padR = 74f, padT = 30f, padB = 46f;
         int lo = RangeColors.low(c), hi = RangeColors.high(c);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         // Banda objetivo
-        p.setColor(0x2E2ECC71);
+        p.setColor(Theme.withAlpha(th.green, 0x2E));
         cv.drawRect(padL, mapY(hi, h, padT, padB), w - padR, mapY(lo, h, padT, padB), p);
         // Líneas de límite punteadas + etiquetas a la derecha
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.5f);
         p.setPathEffect(new DashPathEffect(new float[]{10f, 9f}, 0));
-        p.setColor(0x66F5C518);
+        p.setColor(Theme.withAlpha(th.yellow, 0x66));
         cv.drawLine(padL, mapY(hi, h, padT, padB), w - padR, mapY(hi, h, padT, padB), p);
         cv.drawLine(padL, mapY(lo, h, padT, padB), w - padR, mapY(lo, h, padT, padB), p);
         p.setPathEffect(null); p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFF9FB3A8); p.setTextSize(30f); p.setTextAlign(Paint.Align.LEFT);
+        p.setColor(th.muted); p.setTextSize(30f); p.setTextAlign(Paint.Align.LEFT);
         cv.drawText(String.valueOf(hi), w - padR + 10, mapY(hi, h, padT, padB) + 10, p);
         cv.drawText(String.valueOf(lo), w - padR + 10, mapY(lo, h, padT, padB) + 10, p);
         if (data.size() < 2) {
@@ -81,13 +93,13 @@ public class GlucoseArt {
             cv.drawText("Sin datos todavía", w / 2f, h / 2f, p);
             return bmp;
         }
-        long t1 = data.get(data.size() - 1)[0], t0 = t1 - 12L * 3600_000L;
-        // Horas en el eje (cada 3 h)
+        long t1 = data.get(data.size() - 1)[0], t0 = t1 - hours * 3600_000L;
+        // Horas en el eje (4 marcas repartidas en el rango)
         p.setTextSize(28f); p.setTextAlign(Paint.Align.CENTER);
         java.text.SimpleDateFormat hf =
             new java.text.SimpleDateFormat("HH:mm", Locale.getDefault());
         for (int i = 0; i <= 4; i++) {
-            long tt = t0 + i * 3L * 3600_000L;
+            long tt = t0 + i * (t1 - t0) / 4;
             float x = padL + (w - padL - padR) * i / 4f;
             if (i == 0) p.setTextAlign(Paint.Align.LEFT);
             else if (i == 4) p.setTextAlign(Paint.Align.RIGHT);
@@ -115,7 +127,7 @@ public class GlucoseArt {
         p.setStyle(Paint.Style.FILL);
         p.setColor(RangeColors.segmentColor(c, (int) last[1]));
         cv.drawCircle(w - padR, mapY(last[1], h, padT, padB), 11f, p);
-        p.setColor(0xFFFFFFFF);
+        p.setColor(th.surface);
         cv.drawCircle(w - padR, mapY(last[1], h, padT, padB), 5f, p);
         return bmp;
     }

@@ -34,7 +34,7 @@ public class GlucoseMediaService extends MediaBrowserServiceCompat {
         instance = this;
         // v2.0: solo en modo «Música» se crea la sesión que ocupa el
         // reproductor. En modo Mensajes/Plantilla, sesión inactiva y
-        // silenciosa: la música de la persona usuaria no se toca.
+        // silenciosa: la música de el usuario no se toca.
         if (CarMessaging.MODE_MUSIC.equals(CarMessaging.mode(this))) {
             session = MediaSessionHolder.ensure(this);
         } else {
